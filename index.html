@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Дневник Тоёки">
+<meta name="theme-color" content="#fbf3e4">
+<meta name="robots" content="noindex, nofollow">
+<title>Дневник Тоёки</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Nunito:wght@600;800&family=PT+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button id="btn-home" class="icon-btn" aria-label="Меню"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <div id="chapter-label"></div>
+    <button id="btn-sound" class="icon-btn" aria-label="Звук"><svg viewBox="0 0 24 24"><path class="spk" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="mute" d="M16 9l6 6M22 9l-6 6"/></svg></button>
+  </header>
+
+  <main id="view">
+    <div id="frame">
+      <div id="world"></div>
+      <div id="tint"></div>
+      <div id="fx"></div>
+    </div>
+    <div id="touch"></div>
+    <div id="hint" aria-hidden="true"></div>
+  </main>
+
+  <section id="dock">
+    <div id="bubble" aria-live="polite"><span id="who"></span><p id="line"></p><span id="tap-more">▸</span></div>
+    <div id="gesture-label"></div>
+  </section>
+
+  <!-- diary page that slides up after a moment -->
+  <div id="page" class="paper" hidden>
+    <div class="page-inner">
+      <div class="page-date"></div>
+      <p class="page-voice"></p>
+      <blockquote class="page-quote"><p></p><cite></cite></blockquote>
+      <a class="page-link" target="_blank" rel="noopener">Смотреть этот момент ↗</a>
+      <button class="btn-next">Дальше</button>
+    </div>
+    <div class="paw-seal" aria-hidden="true"></div>
+  </div>
+
+  <!-- chapter seal card -->
+  <div id="seal" hidden>
+    <div class="seal-card paper">
+      <div class="seal-num"></div>
+      <div class="seal-stamp"><span></span></div>
+      <h2 class="seal-title"></h2>
+      <div class="seal-years"></div>
+      <p class="seal-sub"></p>
+      <button class="btn-next">Начать</button>
+    </div>
+  </div>
+
+  <!-- title / menu -->
+  <div id="screen-title" class="screen">
+    <div class="cover">
+      <div class="cover-band"></div>
+      <div class="cover-dog"></div>
+      <h1>Дневник Тоёки</h1>
+      <div class="cover-sub">(он же Такояки)</div>
+      <div class="cover-years">2021 – 2026</div>
+      <div id="menu"></div>
+      <p class="cover-note">Лучше со звуком 🔈</p>
+    </div>
+  </div>
+
+  <!-- diary book -->
+  <div id="screen-diary" class="screen" hidden>
+    <div class="book-top">
+      <button class="icon-btn" id="diary-close" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="diary-count"></div>
+      <span class="spacer"></span>
+    </div>
+    <div id="book"></div>
+    <div class="book-nav">
+      <button class="icon-btn" id="diary-prev" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="icon-btn" id="diary-next" aria-label="Вперёд"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    </div>
+  </div>
+
+  <!-- chapter list -->
+  <div id="screen-chapters" class="screen" hidden>
+    <div class="book-top">
+      <button class="icon-btn" id="chapters-close" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div>Главы</div><span class="spacer"></span>
+    </div>
+    <ol id="chapter-list"></ol>
+  </div>
+
+  <div id="rotate">Поверни телефон вертикально 🙂</div>
+</div>
+
+<script src="assets.js"></script>
+<script src="engine.js"></script>
+<script src="story.js"></script>
+</body>
+</html>
