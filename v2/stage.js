@@ -91,6 +91,7 @@ function curtainEl() { if (!curtain) { curtain = document.createElement('div'); 
 async function fadeOut(ms = 600) { const c = curtainEl(); c.style.transition = `opacity ${ms}ms`; await nextFrame(); c.style.opacity = 1; await sleep(ms); }
 async function fadeIn(ms = 700) { const c = curtainEl(); c.style.transition = `opacity ${ms}ms`; await nextFrame(); c.style.opacity = 0; await sleep(ms); }
 async function iris(open, { x = 50, y = 60, ms = 900 } = {}) {
+  if (!open) { G.hush && G.hush(); G.label && G.label(''); }
   frame.style.transition = 'none';
   const from = open ? 0 : 120, to = open ? 120 : 0;
   frame.style.clipPath = frame.style.webkitClipPath = `circle(${from}% at ${x}% ${y}%)`;

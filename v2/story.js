@@ -268,12 +268,13 @@ async function ch1() {
   await G.iris(false, { x: 62, y: 72 });
   scene({ bg: 'home' }); await camCenter(420, 0);
   audio.ambient('room');
-  const pen = actor('playpen', { x: 470, z: 7 });
-  const pup = actor(PUP + 'stand', { x: 470, z: 9 }); setIdle(pup, puppyIdle);
+  const pen = actor('playpen', { x: 470, z: 11 }); // the pen is in front: he is inside, behind the bars
+  const pup = actor(PUP + 'greet', { x: 470, y: GROUND - 34, z: 8 }); setIdle(pup, puppyIdle); // paws up on the pen edge, peeking out
   await G.iris(true, { x: 50, y: 70 });
   await olgaQ('Наотрез отказывается сидеть, смысла в этом вольере нет', '17.12.2021');
   for (let i = 0; i < 3; i++) { pen.add('shake'); audio.sfx('fence-rattle', { vol: .4, rate: 1.4 }); await sleep(260); pen.rm('shake'); await sleep(200); }
-  pup.pose(PUP + 'walk'); await pup.move(580, { dur: 700 }); pup.pose(PUP + 'stand'); pup.say('!');
+  pup.pose(PUP + 'walk'); await pup.move(540, { y: GROUND - 4, dur: 500 }); pup.el.style.zIndex = 12; await pup.move(590, { y: GROUND, dur: 400 });
+  pup.pose(PUP + 'stand'); pup.say('!');
   await toyo(T('c1.free'));
   pen.fade(false, 800).then(() => pen.remove());
 
@@ -789,8 +790,8 @@ async function ch6() {
   await seal({ n: 6, title: 'Таёшечкин', stamp: 'Таёшечкин', years: 'ноябрь 2024 — май 2025', sub: T('seal.c6') });
   await cut({ date: 'ноябрь 2024', place: T('tc.c6a') }, async () => { scene({ bg: 'home' }); await camCenter(420, 0); });
   audio.ambient('room');
-  const pen = actor('playpen', { x: 420, z: 7 });
-  const vp = actor('valera-puppy', { x: 420, z: 8 }); vp.add('wag');
+  const pen = actor('playpen', { x: 420, z: 11 });
+  const vp = actor('valera-puppy', { x: 416, y: GROUND - 40, z: 8 }); vp.add('wag');
   await olgaQ('Я сказала, что Тоёке не помешал бы друг на даче, потому что пёс он у нас очень общительный и постоянно убегает с участка… Да это же Валера!', '09.11.2024');
   await cut({ date: T('tc.c6b'), place: T('tc.c6b.place') }, async () => { scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-autumn'] }); await camCenter(560, 0); });
   audio.ambient('wind');
