@@ -115,7 +115,7 @@ function toWorld(sx, sy) { // sx, sy relative to #view
 
 /* ---------- scene ---------- */
 let actors = [];
-const SKY = { dacha: '#8fbadb', home: '#f6ead3', car: '#efe4d2', apartment: '#e8c9a3' };
+const SKY = { 'home-outside': '#1a2744', dacha: '#8fbadb', home: '#f6ead3', car: '#efe4d2', apartment: '#e8c9a3' };
 const Z0 = 0.85; // default zoom: a bit wider view on a narrow phone
 function scene({ bg, layers = [], width, sky, x = 0, zoom = Z0, tintName = '', cctv = false } = {}) {
   sky = sky || SKY[bg] || '#bfdcf0';
@@ -205,7 +205,7 @@ class Actor {
 const actor = (name, opts) => new Actor(name, opts);
 
 /* ---------- effects ---------- */
-function letter(text, wx, wy, { size = 34, rot, color, stay = false, ms = 1900 } = {}) {
+function letter(text, wx, wy, { size = 34, rot, color, stay = false, ms = 2400 } = {}) {
   const p = toScreen(wx, wy);
   const fr = frame.getBoundingClientRect(), vr = view.getBoundingClientRect();
   const d = document.createElement('div');
@@ -244,23 +244,27 @@ function sparkle(wx, wy, n = 6) {
 }
 
 /* ---------- speech (dock) ---------- */
-let advanceResolver = null;
-bubble.addEventListener('pointerup', () => { if (advanceResolver) { advanceResolver(); } });
-async function say(name, text, { ms, voice = false, wait = false } = {}) {
+/* every caption stays until a tap (anywhere outside buttons/pages, and not during a gesture) */
+let advanceResolver = null, shownAt = 0, armed = false;
+const ignoreTap = e => e.target.closest('#page, #seal, .screen, #top, a, button') || touch.classList.contains('on');
+app.addEventListener('pointerdown', e => { armed = !!advanceResolver && !ignoreTap(e) && performance.now() - shownAt > 300; }, true);
+app.addEventListener('pointerup', e => { if (armed && advanceResolver && !ignoreTap(e)) { armed = false; advanceResolver(); } }, true);
+async function say(name, text, { voice = false } = {}) {
   who.textContent = name || '';
   line.textContent = text;
   bubble.classList.toggle('voice', voice);
-  bubble.classList.add('on');
+  bubble.classList.toggle('narr', !name);
+  bubble.classList.remove('waiting'); void bubble.offsetWidth;
+  bubble.classList.add('on', 'waiting');
   audio.blip();
-  let auto = ms != null ? ms : Math.min(9000, 1500 + text.length * 55);
-  if (AUTO) { auto = 700; wait = false; }
-  bubble.classList.toggle('waiting', true);
+  shownAt = performance.now(); armed = false;
   await new Promise(res => {
-    let t = wait ? null : setTimeout(done, auto);
+    const t = AUTO ? setTimeout(done, 700) : null;
     function done() { clearTimeout(t); advanceResolver = null; res(); }
     advanceResolver = done;
   });
   bubble.classList.remove('waiting');
+  audio.pop();
 }
 const olga = (text, o) => say('Оля', text, o);
 const toyo = (text, o) => say('Тоёка', text, Object.assign({ voice: true }, o));
@@ -282,7 +286,7 @@ function showHint(kind, wx, wy, extra = {}) {
   Object.entries(extra).forEach(([k, v]) => hint.style.setProperty(k, v));
 }
 function hideHint() { hint.className = ''; hint.style.removeProperty('--p'); }
-function label(t) { glabel.textContent = t || ''; glabel.classList.toggle('on', !!t); }
+function label(t) { if (t) hush(); glabel.textContent = t || ''; glabel.classList.toggle('on', !!t); }
 function touchOn(on) { touch.classList.toggle('on', on); }
 function rel(e) { const r = view.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
 const nearEdge = e => e.clientX < 24 || e.clientX > innerWidth - 24;
@@ -370,6 +374,7 @@ function gSwipe({ dir = 'right', times = 1, at, text = 'Смахни', onSwipe, 
 function gDrag({ who, to, r = 70, text = 'Тащи', axis = 'xy', onMove } = {}) {
   if (AUTO) return (async () => { label(text); await autoWait(500); await who.move(to.x, { y: to.y, dur: 600 }); label(''); })();
   return new Promise(res => {
+    ensureVisible((who.x + to.x) / 2);
     const ring = ringAt(to.x, to.y - (who.h / 2), r);
     const c = who.center(); showHint('drag', c.x, c.y); label(text); touchOn(true);
     let grab = null, origin = { x: who.x, y: who.y };
@@ -402,6 +407,7 @@ function gChoose({ options, text = 'Выбери' } = {}) {
   if (AUTO) return (async () => { label(text); await autoWait(700); label(''); return 0; })();
   return new Promise(res => {
     label(text); touchOn(true);
+    ensureVisible(options.reduce((s, o) => s + o.x, 0) / options.length);
     const rings = options.map(o => { const c = o.center(); return ringAt(c.x, c.y, Math.max(o.w, o.h) * .6); });
     const c0 = options[0].center(); showHint('tap', c0.x, c0.y);
     touch.onpointerdown = e => {
@@ -442,6 +448,7 @@ function gTapAll({ targets, text = 'Обнюхай всё' } = {}) {
     const left = new Set(targets.map((_, i) => i));
     let busy = false, rings = [];
     const draw = () => {
+      const f0 = [...left][0]; if (f0 != null) ensureVisible(targets[f0].x);
       rings.forEach(r => r.remove());
       rings = [...left].map(i => ringAt(targets[i].x, targets[i].y, targets[i].r || 55));
       const first = [...left][0]; if (first != null) showHint('tap', targets[first].x, targets[first].y);

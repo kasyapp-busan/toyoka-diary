@@ -226,19 +226,32 @@ async function prologue() {
 /* ============ CHAPTER 1 ============ */
 async function ch1() {
   await seal({ n: 1, title: 'Шерстяной носочек', stamp: 'Носочек', years: 'декабрь 2021', sub: 'Из Японии — в корейский дом с лестницей и котом.' });
-  scene({ bg: 'home', tintName: 'rain' });
+  // outside, in the rain: the night he came home
+  scene({ bg: 'home-outside' });
   audio.ambient('rain'); rain(true);
+  await camCenter(560, 0);
+  const gelik = actor('gelik-back', { x: 455, z: 6 }); gelik.add('shake');
+  const pup0 = actor(PUP + 'stand', { x: 530, z: 9 }); setIdle(pup0, puppyIdle);
+  await toyo('Дорогой дневник. Меня везли ночью, под дождём.');
+  await toyo('Девочка плакала от счастья. Я — нет. Я сиба.');
+  gelik.rm('shake');
+  await walk(pup0, 615, { speed: 140 });
+  letter('мой новый дом?', 615, 360, { size: 26 });
+  await sleep(900);
+  await Promise.all([pup0.fade(false, 600), gelik.fade(false, 600)]);
+  rain(false); audio.ambient('room');
+
+  // inside
+  scene({ bg: 'home' });
   await camCenter(400, 0);
-  const gelik = actor('gelik-back', { x: 330, z: 6 }); gelik.add('shake');
   const pen = actor('playpen', { x: 470, z: 7 });
   const pup = actor(PUP + 'stand', { x: 470, z: 9 });
   setIdle(pup, puppyIdle);
-  await toyo('Дорогой дневник. Меня везли ночью, под дождём. Девочка плакала от счастья. Я — нет. Я сиба.', { ms: 4200 });
-  rain(false); setTint(''); gelik.rm('shake');
-  await olga('Наотрез отказывается сидеть, смысла в этом вольере нет', { ms: 2600 });
+  await olga('Наотрез отказывается сидеть, смысла в этом вольере нет');
   pup.pose(PUP + 'walk'); await pup.move(560, { dur: 600 }); pup.pose(PUP + 'stand');
   letter('не хочу в манеж', 520, 380, { size: 26 });
-  await gelik.fade(false, 500); gelik.remove();
+  await sleep(600);
+  pen.fade(false, 800).then(() => pen.remove());
 
   // moment 1: the stairs
   const chimin = actor('chimin-shocked', { x: 930, y: 262, z: 5 });
@@ -258,13 +271,13 @@ async function ch1() {
   await page(P['p-stairs']);
 
   // moment 2: pee pad
-  await camCenter(420, 800);
-  const pad = actor('pee-pad', { x: 300, z: 4 });
+  await camCenter(520, 800);
+  const pad = actor('pee-pad', { x: 420, z: 4 });
   pup.pose(PUP + 'stand');
-  await toyo('Так. Где тут у вас туалет?', { ms: 1600 });
-  await gDrag({ who: pup, to: { x: 300, y: GROUND }, text: 'Отведи на пелёнку', axis: 'x' });
-  pup.pose(PUP + 'sit'); sparkle(300, 450); audio.chime();
-  letter('с первого раза!', 300, 360, { size: 28 });
+  await toyo('Так. Где тут у вас туалет?');
+  await gDrag({ who: pup, to: { x: 420, y: GROUND }, text: 'Отведи на пелёнку', axis: 'x' });
+  pup.pose(PUP + 'sit'); sparkle(420, 450); audio.chime();
+  letter('с первого раза!', 420, 360, { size: 28 });
   await sleep(900);
   await page(P['p-pad']);
   audio.stopAll(); chapterDone(1);
@@ -293,8 +306,7 @@ async function ch2() {
   // moment 2: three hours alone → «Подделка!»
   await legs.move(-100, { dur: 900 }); legs.flip(false);
   await toyo('Ушла. Я независимый. Мне всё равно…', { ms: 1800 });
-  letter('3 часа спустя', cam.x + viewW() / 2, 160, { size: 30, rot: 0 });
-  await sleep(1200);
+  await say('', 'Три часа спустя…');
   await legs.move(220, { dur: 900 });
   pup.pose(PUP + 'greet'); pup.add('wag');
   await gTap({ at: pup, times: 8, text: 'Радуйся! (жми быстро)', onTap: async () => { pup.hop(); audio.yip(); letter(['!', 'ура!', '♥', 'ты пришла!'][Math.floor(Math.random() * 4)], pup.x + Math.random() * 60 - 30, pup.y - 130, { size: 28 }); } });
@@ -481,7 +493,8 @@ async function ch4() {
   // 4. winter → the apartment
   window.G.removeLayer('dacha-autumn'); addLayer('dacha-snow', 3); snowfall(true); audio.ambient('wind');
   await olga('Он как лайка, они холода не боятся, в снегу могут спать без проблем', { ms: 2600 });
-  d.pose(AD + 'lie'); letter('тот самый «городской парень»', d.x, d.y - 150, { size: 22 }); await sleep(1600);
+  d.pose(AD + 'lie');
+  await toyo('Тот самый городской парень, который боялся ручья. Теперь сплю в снегу.');
   d.pose(AD + 'run'); await d.move(420, { y: 430, dur: 380, anim: '' }); await d.move(520, { y: 380, dur: 300, anim: '' }); d.fade(false, 300);
   letter('прыг!', 470, 320, { size: 34 });
   await olga('Он через верх перепрыгивает и всё… вот скотобаза!', { ms: 2200 });
@@ -514,7 +527,7 @@ async function ch4() {
   audio.ambient('day');
   const h = actor(AD + 'stand', { x: 300, z: 9 }); setIdle(h, adultIdle);
   const hand = actor('olga-hand', { x: 200, y: GROUND - 90, z: 12 }), clasp = actor('clasp', { x: 270, y: GROUND - 100, z: 13 });
-  letter('калитка закрыта', 150, 330, { size: 24 });
+  await say('', 'Калитка закрыта. Поводок отстёгнут.');
   await clasp.move(270, { y: GROUND + 10, dur: 400, anim: '' }); clasp.remove(); await hand.fade(false, 400); hand.remove();
   await gSwipe({ dir: 'right', at: h, text: 'Беги! (смахни вправо)' });
   audio.tune('run');
@@ -638,7 +651,7 @@ async function ch6() {
   e.pose(AD + 'run'); e.flip(true); await e.move(-150, { dur: 1300, anim: 'running' });
   night(false, 'dawn');
   const legs = actor('olga-legs', { x: 380, z: 8 }); legs.add('walking');
-  letter('5:00', 300, 150, { size: 36, rot: 0 });
+  letter('5:00', 300, 150, { size: 36, rot: 0, stay: true });
   await olga('У нас сейчас 5:00 утра… Тоёка у нас вчера убежал… Замок целый, он не поломан…', { ms: 3000 });
   await olga('Удержать их невозможно. Они научатся летать, но они всё равно убегут. Это сибы.', { ms: 3400 });
   legs.rm('walking');
@@ -697,8 +710,8 @@ async function ch7() {
   await thief.move(1600, { dur: 1400 }); thief.flip(true);
   const egg = actor('egg', { x: 1560, y: GROUND - 115, z: 10 });
   await Promise.all([thief.move(1290, { dur: 1400 }), egg.move(1250, { y: GROUND - 115, dur: 1400, anim: '' })]);
-  egg.remove(); audio.munch(); letter('как на фабрику, по расписанию', 1350, 200, { size: 24, rot: 0 });
-  await sleep(1400);
+  egg.remove(); audio.munch();
+  await olga('За яйцами так ходит, как на фабрику, по расписанию');
   await page(P['p-eggs']);
   // the hen
   thief.pose(AD + 'sit'); thief.flip(false);
@@ -724,7 +737,7 @@ async function ch7() {
   // moment 3: the duck (14 Jan, ~22:00)
   scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'night'], sky: '#1a2744', cctv: true });
   audio.ambient('night'); await camCenter(1450, 0);
-  letter('14.01 · 22:00', 1300, 170, { size: 26, rot: 0 });
+  await say('', '14 января, около 22:00. Камера №2.');
   const duck = actor('duck-white', { x: 1500, z: 8 });
   const shadow = actor('wild-cat', { x: 1600, z: 9, flip: true }); shadow.sprite.style.filter = 'brightness(0)';
   const g = actor(AD + 'sit', { x: 1320, z: 9 });
@@ -779,7 +792,7 @@ async function epilogue() {
   window.G.removeLayer('dacha-autumn'); addLayer('dacha-snow', 3); setTint('dawn'); snowfall(true);
   audio.ambient('wind');
   d.pose(AD + 'stand'); d.place(1300, GROUND); await camCenter(1300, 1000);
-  letter('26 декабря', 1300, 150, { size: 30, rot: 0 });
+  await say('', '26 декабря 2026.');
   await toyo('Гости уехали…', { ms: 1600 });
   await gSwipe({ dir: 'any', at: d, text: 'Ну?' });
   audio.tune('run');

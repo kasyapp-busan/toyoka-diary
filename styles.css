@@ -122,7 +122,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
   font-family: var(--hand); font-weight: 700; color: var(--wine);
   -webkit-text-stroke: 1px #fff; paint-order: stroke fill;
   text-shadow: 0 2px 0 #fff, 0 0 8px rgba(255, 255, 255, .8);
-  white-space: nowrap; animation: pop 1.9s ease-out forwards;
+  white-space: nowrap; animation: pop 2.4s ease-out forwards;
 }
 .lettering.stay { animation: popstay .5s ease-out forwards; }
 @keyframes pop { 0% { opacity: 0; transform: translate(-50%, -30%) scale(.6) rotate(var(--rot, -6deg)); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(var(--rot, -6deg)); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -80%) scale(1) rotate(var(--rot, -6deg)); } }
@@ -178,8 +178,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 #bubble.voice #who { color: var(--coat); }
 #line { margin: 0; font-family: var(--serif); font-size: clamp(16px, 4.4vw, 19px); line-height: 1.35; color: var(--ink); }
 #bubble.voice #line { font-family: var(--hand); font-size: clamp(22px, 6vw, 26px); line-height: 1.15; }
-#tap-more { position: absolute; right: 10px; bottom: 6px; color: var(--rose); font-size: 14px; opacity: 0; }
-#bubble.waiting #tap-more { opacity: 1; animation: nudge 1s ease-in-out infinite; }
+#tap-more { position: absolute; right: 12px; bottom: 6px; color: var(--wine); font-size: 13px; font-weight: 800; font-family: var(--ui); opacity: 0; }
+#bubble.waiting #tap-more { animation: tapmore .5s .8s ease-out forwards, nudge 1s 1.3s ease-in-out infinite; }
+@keyframes tapmore { to { opacity: .75; } }
+#line { padding-bottom: 12px; }
+#bubble.narr { background: transparent; border-color: transparent; box-shadow: none; text-align: center; }
+#bubble.narr #line { font-style: italic; color: var(--ink-soft); }
 @keyframes nudge { 50% { transform: translateX(3px); } }
 #gesture-label {
   min-height: 26px; text-align: center;
