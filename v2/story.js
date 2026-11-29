@@ -172,11 +172,47 @@ function night(on, tint = on ? 'night' : '') {
   setTint(tint);
 }
 function chapterDone(n) { const s = store.get(); if ((s.chapter ?? -1) < n) store.patch({ chapter: n }); }
-async function cut(card, build) { // fade the scene out, show a time card, build the next scene, fade in
+async function cut(card, build) { // fade out, optional time card, build the next scene; reveal after the caller placed its actors
+  hush(); label('');
   await G.fadeOut(500);
   if (card) await G.timecard(card);
   await build();
-  await G.fadeIn(650);
+  setTimeout(() => G.fadeIn(650), 0);
+}
+const swap = build => cut(null, build);
+
+/* the Jindo runs away — shown, not told (used in ch5 and the demo) */
+async function jindoFlee(jindo, d) {
+  jindo.rm('silhouette'); jindo.add('shake'); jindo.say('sweat', { ms: 1800 }); jindo.say('!!', { ms: 1200, dy: -30 });
+  audio.sfx('dog-whine', { vol: .7, rate: .8 }); letter(T('c5.oops'), jindo.x, jindo.y - 250, { size: 26 });
+  await sleep(700); jindo.rm('shake');
+  jindo.flip(true); d.pose(AD + 'run'); d.flip(true);
+  const target = cam.x - 340;
+  let dusting = true;
+  (async () => { while (dusting) { dust(jindo.x + 90, GROUND, 700); await sleep(220); } })();
+  letter(T('c5.flee.sfx'), jindo.x - 40, 260, { size: 38, rot: -8, ms: 2200 });
+  await Promise.all([
+    jindo.move(target, { dur: 1500, anim: 'running' }),
+    d.move(cam.x + 60, { dur: 1500, anim: 'running' }),
+    (async () => { for (let i = 0; i < 3; i++) { audio.bark(); letter('ГАВ!', d.x - 40, d.y - 190, { size: 30 }); await sleep(450); } })(),
+    camTo(cam.x - 160, 1500, 'ease-out'),
+  ]);
+  dusting = false; jindo.remove();
+  await G.manga({ layout: 'splash', panels: [
+    { bg: 'lines', items: [I('jindo', 32, 92, 46, { flip: true, cls: 'slidein' }), SFX(T('c5.flee.sfx'), 36, 8, 15), F('toyo-smug', { x: 78, h: 52, y: 102 }), DOG(T('c5.flee'), 62, 60, { w: 64 })] },
+  ] });
+  d.flip(false); d.pose(AD + 'walk'); await d.move(cam.x + 200, { speed: 160 });
+  d.pose(AD + 'proud'); d.say('sparkle');
+}
+/* chicken → restaurant memory → chicken → memory → chicken (used in ch7 and the demo) */
+async function chickenLook(g, chick) {
+  const mem = [I('restaurant', 50, 100, 100), TXT(T('c7.cut'), 'sfx', 50, 46, { size: 17, rot: -6 }), SFX('?', 88, 4, 22)];
+  g.say('?'); await sleep(900);
+  let c = G.cloud(g, { kind: 'memory', items: mem }); await G.waitTap(); await c.close();
+  letter(T('c7.notcut'), chick.x, chick.y - 100, { size: 26, ms: 2600 }); g.say('…'); await sleep(1500);
+  c = G.cloud(g, { kind: 'memory', items: mem }); await G.waitTap(); await c.close();
+  letter(T('c7.notcut') + '!!', chick.x, chick.y - 110, { size: 34, rot: 6, ms: 3000 }); g.say('!?');
+  await sleep(900);
 }
 
 /* ============ PROLOGUE ============ */
@@ -290,10 +326,10 @@ async function ch2() {
   await toyo(T('c2.sweater'));
   let shown = 0;
   await gHold({ at: pup, ms: 2200, text: T('g.scream'),
-    onStart: () => { pup.pose(PUP + 'scream'); pup.add('shake'); audio.scream(); },
+    onStart: () => { pup.add('shake'); audio.scream(); },
     onStop: () => pup.rm('shake'),
     onProgress: (p, down) => {
-      sw.place(400, 230 + p * (GROUND - 30 - 230));
+      sw.place(400, 230 + p * (GROUND - 30 - 230)); if (p > .82 && !pup.name.endsWith('scream')) { pup.pose(PUP + 'scream'); audio.sfx('fabric'); }
       if (down && p > shown + .2) { shown = p; letter('А-А-А!', pup.x + (Math.random() * 90 - 45), pup.y - 150 - p * 70, { size: 26 + p * 34 }); audio.scream(); }
     } });
   sw.remove(); pup.rm('shake'); pup.pose(PUP + 'sweater');
@@ -606,6 +642,7 @@ async function ch4() {
 
   // 7. the hot apartment (with a transition)
   await G.iris(false, { x: 50, y: 70 });
+  await G.fadeOut(0);
   await G.timecard({ date: 'февраль 2024', place: T('tc.c4d') });
   await G.manga({ layout: 'splash', panels: [{ bg: 'sky', items: [I('car-trip', 50, 100, 100), F('toyo-sad', { x: 80, h: 46, y: 100 }), DOG(T('c4.carback'), 40, 6, { w: 70 })] }] });
   scene({ bg: 'apartment', zoom: 1 });
@@ -613,7 +650,7 @@ async function ch4() {
   frameEl.style.clipPath = frameEl.style.webkitClipPath = '';
   audio.ambient('room');
   const a = actor(AD + 'stand', { x: 215, z: 9 }); setIdle(a, adultIdle);
-  await G.fadeIn(10);
+  await G.fadeIn(700);
   await frameWidth(74, 2600, true);
   setTint('warm');
   const temp = letter('+26°', 330, 120, { size: 30, rot: 0, stay: true });
@@ -697,8 +734,9 @@ async function ch5() {
   await ic.close(); bones.remove(); d.pose(AD + 'stand');
 
   // «challenger approaching»: the Jindo
-  const jindo = actor('jindo', { x: cam.x - 120, z: 8 }); jindo.add('silhouette');
-  await jindo.move(cam.x + 110, { dur: 1400 });
+  await walk(d, cam.x + viewW() - 115, { speed: 200 }); d.flip(true);
+  const jindo = actor('jindo', { x: cam.x - 160, z: 8 }); jindo.add('silhouette');
+  await jindo.move(cam.x + 60, { dur: 1400 });
   d.flip(true); d.say('!'); audio.sfx('taiko');
   await G.manga({ layout: '3t', panels: [
     { bg: 'dark', items: [I('jindo', 50, 100, 86, { filter: 'brightness(0)' }), SFX('!!', 80, 6, 18, { cls: 'dark' }), CAP(T('c5.shadow'), 50, 4, { w: 80 })] },
@@ -712,9 +750,7 @@ async function ch5() {
   jindo.rm('silhouette'); d.pose(AD + 'charge');
   let barks = 0;
   await gHold({ at: d, ms: 1600, text: T('g.jindo'), onProgress: (p, down) => { if (down && p > barks * .25) { barks++; audio.bark(); letter('ГАВ!', d.x - 60, d.y - 190, { size: 30 + p * 16 }); } } });
-  jindo.flip(true); d.pose(AD + 'run');
-  await Promise.all([jindo.move(cam.x - 260, { dur: 900, anim: 'running' }), d.move(cam.x + 120, { dur: 900, anim: 'running' })]);
-  jindo.remove(); d.flip(false); d.pose(AD + 'proud'); d.say('sparkle');
+  await jindoFlee(jindo, d);
   await olgaQ('Раза в два больше, чем Тоёка… Он как волк себя ведёт', '26.11.2024');
   await page(P['p-jindo']);
 
@@ -902,14 +938,7 @@ async function ch7() {
   const ch = await G.handIn('olga-hand', 950, GROUND - 30, { stay: true });
   const chick = actor('chicken-whole', { x: 960, z: 7 }); await chick.appear(300);
   await ch.move(cam.x - 220, { dur: 600, anim: '', face: false }); ch.remove();
-  g.say('?'); await sleep(900);
-  const mem = [I('restaurant', 50, 100, 100), SFX('?', 86, 6, 26)];
-  let c = G.cloud(g, { kind: 'memory', items: mem });
-  await G.waitTap(); await c.close();
-  g.say('…'); await sleep(900);
-  c = G.cloud(g, { kind: 'memory', items: mem });
-  await G.waitTap(); await c.close();
-  g.say('!?');
+  await chickenLook(g, chick);
   await toyo(T('c7.chimkin'));
   await gDontTouch({ ms: 3000, at: chick, text: T('g.dont'), onTouch: () => { g.say('💢', { ms: 900 }); } });
   await olgaQ('Он говорит: «Я не убийца, Оля. Сделай мне, как в ресторане».', '13.11.2025');
@@ -928,9 +957,12 @@ async function ch7() {
   const hh = await G.handIn('hand-hammer', 1150, 380, { stay: true }); audio.sfx('hammer'); await sleep(400); audio.sfx('cctv-beep');
   await hh.move(cam.x - 220, { dur: 600, anim: '', face: false }); hh.remove();
   audio.tune('sneak');
-  await G.bigTitle(T('c7.op'), { sub: T('c7.op.sub'), style: 'spy' });
-  scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'night'], sky: '#1a2744', cctv: true });
-  audio.ambient('night'); await camCenter(1450, 0);
+  await swap(async () => {
+    await G.bigTitle(T('c7.op'), { sub: T('c7.op.sub'), style: 'spy' });
+    scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'night'], sky: '#1a2744', cctv: true });
+    await camCenter(1450, 0);
+  });
+  audio.ambient('night');
   actor('eggshells', { x: 1340, z: 6 });
   const n2 = actor('nosik', { x: 1270, z: 7 });
   await olgaQ('Я вот столько нашла здесь скорлупы… Может, с собакой на пару они здесь яйца жрут.', '31.12.2025');
@@ -952,12 +984,14 @@ async function ch7() {
   await page(P['p-eggs']);
 
   // the hen: context, scolding, ledger, reconstruction
-  await G.manga({ layout: '3v', panels: [
-    { bg: 'cctv', items: [SFX('● ●', 50, 30, 14, { color: '#ffe46b' }), CAP('CAM 1 · 02:14', 22, 6)] },
-    { bg: 'cctv', shake: true, sound: 'hen-squawk', items: [I('wild-cat-hen', 50, 96, 70), SFX('КО-КО!', 76, 10, 13, { cls: 'dark' })] },
-    { bg: 'cctv', items: [SFX('?', 50, 18, 26, { cls: 'dark' }), CAP(T('c7.where'), 50, 74, { w: 80 })] },
-  ] });
-  scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-snow'] }); await camCenter(1150, 0);
+  await swap(async () => {
+    await G.manga({ layout: '3v', panels: [
+      { bg: 'cctv', items: [SFX('● ●', 50, 30, 14, { color: '#ffe46b' }), CAP('CAM 1 · 02:14', 22, 6)] },
+      { bg: 'cctv', shake: true, sound: 'hen-squawk', items: [I('wild-cat-hen', 50, 96, 70), SFX('КО-КО!', 76, 10, 13, { cls: 'dark' })] },
+      { bg: 'cctv', items: [SFX('?', 50, 18, 26, { cls: 'dark' }), CAP(T('c7.where'), 50, 74, { w: 80 })] },
+    ] });
+    scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-snow'] }); await camCenter(1150, 0);
+  });
   audio.ambient('wind');
   const s = actor(AD + 'sit', { x: 1180, z: 9 }); setIdle(s, adultIdle);
   const ph = await G.handIn('hand-point', 1000, GROUND - 120, { stay: true });
@@ -986,8 +1020,8 @@ async function ch7() {
   await page(P['p-hen']);
 
   // the duck, 14 Jan ~22:00, on camera
-  scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'night'], sky: '#1a2744', cctv: true });
-  audio.ambient('night'); await camCenter(1450, 0);
+  await swap(async () => { scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'night'], sky: '#1a2744', cctv: true }); await camCenter(1450, 0); });
+  audio.ambient('night');
   G.cctvClock('CAM 1 · 14.01 · 22:00');
   const duck = actor('duck-white', { x: 1500, z: 8 });
   const shadow = actor('wild-cat', { x: 1600, z: 9, flip: true }); shadow.add('silhouette');
@@ -1000,7 +1034,8 @@ async function ch7() {
   for (const word of [T('c7.count1'), T('c7.count2'), T('c7.count3')]) { letter(word, 1440, 330, { size: 26, ms: 1400 }); await sleep(800); }
   G.cctvClock('');
   await olgaQ('Преступник был нейтрализован специальной службой охраны курятника под руководством Сибабибу…', '03.02.2026');
-  scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-snow'] }); await camCenter(1150, 0);
+  G.cctvClock('');
+  await swap(async () => { scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-snow'] }); await camCenter(1150, 0); });
   audio.ambient('wind');
   const hero = actor(AD + 'sit', { x: 1100, z: 9 }); setIdle(hero, adultIdle);
   await olgaQ('Где герой нашего времени? Где моя героическая сиба?', '03.02.2026');
@@ -1171,8 +1206,8 @@ const DEMO = {
   },
   async challenger() {
     scene({ bg: 'dacha', layers: ['dacha-metal'] }); await camCenter(600, 0);
-    const d = actor(AD + 'stand', { x: 620, z: 9, flip: true });
-    const j = actor('jindo', { x: cam.x - 120, z: 8 }); j.add('silhouette'); await j.move(cam.x + 110, { dur: 1400 }); d.say('!');
+    const d = actor(AD + 'stand', { x: cam.x + viewW() - 115, z: 9, flip: true });
+    const j = actor('jindo', { x: cam.x - 160, z: 8 }); j.add('silhouette'); await j.move(cam.x + 60, { dur: 1400 }); d.say('!');
     await G.manga({ layout: '3t', panels: [
       { bg: 'dark', items: [I('jindo', 50, 100, 86, { filter: 'brightness(0)' }), SFX('!!', 80, 6, 18, { cls: 'dark' }), CAP(T('c5.shadow'), 50, 4, { w: 80 })] },
       { bg: 'speed', shake: true, sound: 'taiko', items: [F('jindo-menace'), CAP(T('c5.jindo'), 50, 4, { w: 90 })] },
@@ -1182,17 +1217,17 @@ const DEMO = {
       { bg: 'red', sound: 'impact', items: [I('toyoka-adult-charge', 34, 60, 50), TXT('ТОЁКА', 'title', 74, 14)] },
       { bg: 'night', sound: 'taiko', items: [I('jindo', 64, 100, 46, { flip: true }), TXT('ЧИНДО', 'title', 26, 74), SFX('VS', 50, 30, 22)] },
     ] });
+    d.pose(AD + 'charge');
+    let barks = 0;
+    await gHold({ at: d, ms: 1600, text: T('g.jindo'), onProgress: (p, down) => { if (down && p > barks * .25) { barks++; audio.bark(); letter('ГАВ!', d.x - 60, d.y - 190, { size: 30 + p * 16 }); } } });
+    await jindoFlee(j, d);
   },
   async cloud() {
     scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-autumn'] }); await camCenter(1050, 0);
     const g = actor(AD + 'sit', { x: 1160, z: 9, flip: true });
     const chick = actor('chicken-whole', { x: 960, z: 7 });
-    g.say('?'); await sleep(900);
-    const mem = [I('restaurant', 50, 100, 100), SFX('?', 86, 6, 26)];
-    let c = G.cloud(g, { kind: 'memory', items: mem }); await G.waitTap(); await c.close();
-    g.say('…'); await sleep(900);
-    c = G.cloud(g, { kind: 'memory', items: mem }); await G.waitTap(); await c.close();
-    g.say('!?'); await toyo(T('c7.chimkin'));
+    await chickenLook(g, chick);
+    await toyo(T('c7.chimkin'));
   },
   async dream() {
     scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-autumn'] }); await camCenter(560, 0);
@@ -1220,8 +1255,8 @@ const DEMO = {
     await sw.move(400, { y: 230, dur: 1600, anim: '', face: false }); pup.say('!?', { ms: 2200 });
     await toyo(T('c2.sweater'));
     let shown = 0;
-    await gHold({ at: pup, ms: 2200, text: T('g.scream'), onStart: () => { pup.pose(PUP + 'scream'); pup.add('shake'); audio.scream(); }, onStop: () => pup.rm('shake'),
-      onProgress: (p, down) => { sw.place(400, 230 + p * (GROUND - 30 - 230)); if (down && p > shown + .2) { shown = p; letter('А-А-А!', pup.x + (Math.random() * 90 - 45), pup.y - 150 - p * 70, { size: 26 + p * 34 }); audio.scream(); } } });
+    await gHold({ at: pup, ms: 2200, text: T('g.scream'), onStart: () => { pup.add('shake'); audio.scream(); }, onStop: () => pup.rm('shake'),
+      onProgress: (p, down) => { sw.place(400, 230 + p * (GROUND - 30 - 230)); if (p > .82 && !pup.name.endsWith('scream')) { pup.pose(PUP + 'scream'); audio.sfx('fabric'); } if (down && p > shown + .2) { shown = p; letter('А-А-А!', pup.x + (Math.random() * 90 - 45), pup.y - 150 - p * 70, { size: 26 + p * 34 }); audio.scream(); } } });
     sw.remove(); pup.rm('shake'); pup.pose(PUP + 'sweater');
     await toyo(T('pg.sweater'));
   },
