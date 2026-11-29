@@ -11,7 +11,7 @@ const AUTO = new URLSearchParams(location.search).has('auto'); // test autopilot
 const autoWait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- storage (never throws) ---------- */
-const KEY = 'toyoka-diary-v1';
+const KEY = 'toyoka-diary-v2'; // v2 keeps its own progress (v1 shares the same site)
 const store = {
   get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
   set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} },
@@ -243,15 +243,62 @@ function sparkle(wx, wy, n = 6) {
   }
 }
 
+/* ---------- the paw that writes the diary ---------- */
+const PAW_PEN = `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
+<g transform="rotate(28 45 45)"><rect x="40" y="-4" width="11" height="52" rx="3" fill="#f2c94c" stroke="#5b4034" stroke-width="3"/>
+<rect x="40" y="-4" width="11" height="9" rx="3" fill="#e79aa5" stroke="#5b4034" stroke-width="3"/>
+<path d="M40 48l5.5 13 5.5-13z" fill="#e2b98a" stroke="#5b4034" stroke-width="3" stroke-linejoin="round"/><path d="M44 57l1.5 4 1.5-4z" fill="#2b211d"/></g>
+<path d="M30 52c-10 3-16 14-12 24 4 9 16 13 28 11 13-2 22-11 21-21-1-9-9-14-17-13" fill="#d9843b" stroke="#5b4034" stroke-width="3.2" stroke-linejoin="round"/>
+<path d="M27 78c6 5 17 6 26 3" fill="none" stroke="#fff4e2" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="33" cy="58" rx="6" ry="5" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/><ellipse cx="45" cy="54" rx="5.5" ry="4.6" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/>
+<ellipse cx="56" cy="57" rx="5" ry="4.3" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/></svg>`;
+let writer = null; // { finish() } while a paw is writing
+function handwrite(el, text, { speed = 32, host, size = 64 } = {}) {
+  return new Promise(res => {
+    el.textContent = '';
+    if (AUTO || REDUCED) { el.textContent = text; res(); return; }
+    const written = document.createTextNode(''); const caret = document.createElement('span'); caret.className = 'caret';
+    el.append(written, caret);
+    const paw = document.createElement('div'); paw.className = 'paw-pen'; paw.innerHTML = PAW_PEN;
+    paw.style.width = paw.style.height = size + 'px';
+    const H = host || el.parentElement; H.appendChild(paw);
+    let i = 0, done = false, tm = null, lastSnd = 0;
+    const place = () => {
+      const hr = H.getBoundingClientRect(), cr = caret.getBoundingClientRect();
+      paw.style.left = (cr.left - hr.left + H.scrollLeft - size * .33) + 'px';
+      paw.style.top = (cr.top - hr.top + H.scrollTop + cr.height * .55 - size * .08) + 'px';
+    };
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(tm);
+      written.textContent = text; caret.remove(); paw.classList.add('away'); setTimeout(() => paw.remove(), 450);
+      writer = null; res();
+    };
+    writer = { finish };
+    const step = () => {
+      if (done) return;
+      i++; written.textContent = text.slice(0, i); place();
+      const now = performance.now(); if (now - lastSnd > 380) { lastSnd = now; audio.play && audio.play('scratch', { vol: .12, rate: 1.8 }); }
+      if (i >= text.length) { setTimeout(finish, 250); return; }
+      const ch = text[i - 1]; tm = setTimeout(step, /[.,!?…—]/.test(ch) ? speed * 6 : ch === ' ' ? speed * 1.6 : speed);
+    };
+    requestAnimationFrame(() => { place(); paw.classList.add('on'); tm = setTimeout(step, 250); });
+  });
+}
+
 /* ---------- speech (dock) ---------- */
 /* every caption stays until a tap (anywhere outside buttons/pages, and not during a gesture) */
 let advanceResolver = null, shownAt = 0, armed = false;
 const ignoreTap = e => e.target.closest('#page, #seal, .screen, #top, a, button') || touch.classList.contains('on');
 app.addEventListener('pointerdown', e => { armed = !!advanceResolver && !ignoreTap(e) && performance.now() - shownAt > 300; }, true);
-app.addEventListener('pointerup', e => { if (armed && advanceResolver && !ignoreTap(e)) { armed = false; advanceResolver(); } }, true);
-async function say(name, text, { voice = false } = {}) {
-  who.textContent = name || '';
-  line.textContent = text;
+app.addEventListener('pointerup', e => { if (armed && advanceResolver && !ignoreTap(e)) { armed = false; if (writer) writer.finish(); else advanceResolver(); } }, true);
+async function say(name, text, { voice = false, quote = false, src = '', tag = '' } = {}) {
+  who.textContent = tag || (quote ? `${name} · цитата из видео` : voice ? `${name} · пишет в дневник` : (name || ''));
+  if (writer) writer.finish();
+  if (voice) handwrite(line, text, { host: bubble, size: 54, speed: 30 }); else line.textContent = quote ? `«${text}»` : text;
+  let srcEl = bubble.querySelector('.q-src');
+  if (!srcEl) { srcEl = document.createElement('span'); srcEl.className = 'q-src'; bubble.insertBefore(srcEl, $('#tap-more')); }
+  srcEl.textContent = quote && src ? src : '';
+  bubble.classList.toggle('quote', quote);
   bubble.classList.toggle('voice', voice);
   bubble.classList.toggle('narr', !name);
   bubble.classList.remove('waiting'); void bubble.offsetWidth;
@@ -266,9 +313,9 @@ async function say(name, text, { voice = false } = {}) {
   bubble.classList.remove('waiting');
   audio.pop();
 }
-const olga = (text, o) => say('Оля', text, o);
+const olga = (text, o) => say('Оля', text, Object.assign({ quote: true }, o));
 const toyo = (text, o) => say('Тоёка', text, Object.assign({ voice: true }, o));
-function hush() { bubble.classList.remove('on', 'waiting'); }
+function hush() { if (writer) writer.finish(); bubble.classList.remove('on', 'waiting'); }
 
 /* ---------- gestures ---------- */
 const HINT_SVG = `<svg viewBox="0 0 48 48"><circle class="ring" cx="18" cy="10" r="14" fill="none" stroke="#7a2335" stroke-width="3" pathLength="100" transform="rotate(-90 18 10)"/>
@@ -481,9 +528,15 @@ const pageEl = $('#page');
 const PAGES = []; // registry filled by story.js (in reading order)
 function yt(id, t) { return `https://www.youtube.com/watch?v=${id}${t ? `&t=${t}s` : ''}`; }
 function fillPage(root, pg) {
+  let art = root.querySelector('.page-art');
+  if (!art) { art = document.createElement('div'); art.className = 'page-art'; const dt = root.querySelector('.page-date'); dt.parentNode.insertBefore(art, dt); }
+  art.innerHTML = pg.art ? artSVG(pg.art) : ''; art.hidden = !pg.art;
   $('.page-date', root).textContent = pg.date || '';
   $('.page-voice', root).textContent = pg.voice || '';
   const q = $('.page-quote', root);
+  let ql = q.querySelector('.q-label');
+  if (!ql) { ql = document.createElement('div'); ql.className = 'q-label'; q.insertBefore(ql, q.firstChild); }
+  ql.textContent = /коммент/.test(pg.who || '') ? 'комментарий зрителя' : 'цитата из видео';
   if (pg.quote) {
     q.hidden = false;
     $('p', q).textContent = '«' + pg.quote + '»';
@@ -500,11 +553,20 @@ function unlock(id) {
 }
 async function page(pg) {
   hush();
+  if (window.G.waitTap) await window.G.waitTap({ prompt: '✎ записать в дневник ▸' });
   if (pg.id) unlock(pg.id);
   fillPage(pageEl, pg);
   pageEl.hidden = false; pageEl.scrollTop = 0;
   await nextFrame(); await nextFrame();
   pageEl.classList.add('on'); audio.page();
+  const rest = ['.page-quote', '.page-link', '.btn-next'].map(s => $(s, pageEl));
+  rest.forEach(r => r.classList.add('pending'));
+  await sleep(450);
+  const skip = e => { if (writer && !e.target.closest('a, button')) writer.finish(); };
+  pageEl.addEventListener('pointerup', skip);
+  await handwrite($('.page-voice', pageEl), pg.voice || '', { host: $('.page-inner', pageEl), size: 88, speed: 34 });
+  pageEl.removeEventListener('pointerup', skip);
+  rest.forEach((r, i) => setTimeout(() => r.classList.remove('pending'), 120 * i));
   await new Promise(res => { $('.btn-next', pageEl).onclick = () => { audio.pop(); res(); }; if (AUTO) setTimeout(res, 1100); });
   pageEl.classList.remove('on');
   await sleep(450);
@@ -526,86 +588,98 @@ async function seal({ n, title, stamp, years, sub }) {
   s.hidden = true;
 }
 
-/* ---------- audio (WebAudio, starts on first tap) ---------- */
+/* ---------- audio: real recorded CC0 sounds (assets/audio, see CREDITS.md), WebAudio, starts on first tap ---------- */
 const audio = (() => {
-  let ctx = null, master = null, amb = null, music = null;
+  const NAMES = ['amb-rain', 'amb-wind', 'amb-night', 'amb-fire', 'amb-birds', 'amb-room', 'amb-car',
+    'dog-bark', 'dog-bark-angry', 'dog-growl', 'dog-whine', 'puppy-squeal', 'dog-pant', 'dog-sniff', 'dog-crunch', 'dog-dig', 'dog-gulp',
+    'cat-meow', 'cat-hiss', 'hen-cluck', 'hen-squawk', 'duck-quack', 'bird-chirp', 'wings-flap', 'animal-scuffle',
+    'page-flip', 'ui-pop', 'whoosh', 'impact', 'chime', 'stamp', 'door', 'car-door', 'fence-rattle', 'hammer', 'fabric', 'paper-tear',
+    'scratch', 'snow-steps', 'metal-clang', 'cctv-beep', 'taiko', 'mus-cozy', 'mus-run', 'mus-sneak', 'mus-tense'];
+  const AMB = { rain: 'amb-rain', wind: 'amb-wind', night: 'amb-night', fire: 'amb-fire', day: 'amb-birds', birds: 'amb-birds', room: 'amb-room', car: 'amb-car' };
+  const MUS = { run: 'mus-run', cozy: 'mus-cozy', soft: 'mus-cozy', sneak: 'mus-sneak', tense: 'mus-tense' };
+  let ctx = null, master = null, sfxG = null, ambG = null, musG = null, preloaded = false;
+  let amb = null, ambName = null, mus = null, musName = null, META = {};
+  const OFFSET = { door: 2.5 }; // skip quiet starts
   let on = store.get().sound !== false;
+  const bufs = {}, loading = {};
   const btn = $('#btn-sound');
   btn.classList.toggle('off', !on);
   function ensure() {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
-    try {
-      ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = on ? .8 : 0; master.connect(ctx.destination);
-    } catch { ctx = null; }
+    if (!ctx) {
+      try {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        master = ctx.createGain(); master.gain.value = on ? 1 : 0; master.connect(ctx.destination);
+        sfxG = ctx.createGain(); sfxG.gain.value = .85; sfxG.connect(master);
+        ambG = ctx.createGain(); ambG.gain.value = .45; ambG.connect(master);
+        musG = ctx.createGain(); musG.gain.value = .32; musG.connect(master);
+      } catch { ctx = null; return; }
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    if (!preloaded) { preloaded = true; fetch('assets/audio/manifest.json').then(r => r.json()).then(m => { META = m || {}; }).catch(() => {}); NAMES.forEach(load); }
   }
   addEventListener('pointerdown', ensure, { capture: true });
   addEventListener('touchend', ensure, { capture: true, passive: true });
   btn.addEventListener('click', () => {
     on = !on; store.patch({ sound: on }); btn.classList.toggle('off', !on);
-    ensure(); if (master) master.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .05);
+    ensure(); if (master) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .05);
   });
-  function tone(freq, dur = .12, type = 'sine', vol = .2, when = 0, slideTo) {
-    if (!ctx || !on) return;
-    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(freq, t);
-    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + .05);
+  const decode = ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+  function load(name) {
+    if (bufs[name] || loading[name] || !ctx) return loading[name];
+    loading[name] = (async () => {
+      for (const ext of ['mp3', 'wav', 'm4a']) {
+        try { const r = await fetch(`assets/audio/${name}.${ext}`); if (!r.ok) continue; bufs[name] = await decode(await r.arrayBuffer()); return bufs[name]; } catch {}
+      }
+    })();
+    return loading[name];
   }
-  function noiseBuf(sec = 2) {
-    const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b;
+  function play(name, { vol = 1, rate = 1, bus } = {}) {
+    if (!ctx || !on) return null;
+    const b = bufs[name]; if (!b) { load(name); return null; }
+    const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.value = Math.min(4, vol * ((META[name] && META[name].gain) || 1)); s.connect(g); g.connect(bus || sfxG); s.start(0, OFFSET[name] || 0);
+    return s;
   }
-  function noise(dur = .2, freq = 1200, q = .8, vol = .15, type = 'bandpass') {
-    if (!ctx || !on) return;
-    const s = ctx.createBufferSource(); s.buffer = noiseBuf(Math.max(.2, dur));
-    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-    const g = ctx.createGain(); const t = ctx.currentTime;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(); s.stop(t + dur + .05);
+  function loop(name, bus, fadeIn = 1.2) {
+    const b = bufs[name]; if (!b || !ctx) return null;
+    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
+    const m = META[name] || {};
+    if (m.loopEnd) { s.loopStart = m.loopStart || 0; s.loopEnd = m.loopEnd; }
+    const g = ctx.createGain(); g.gain.value = 0; s.connect(g); g.connect(bus); s.start(0, m.loopStart || 0);
+    g.gain.setTargetAtTime(Math.min(4, m.gain || 1), ctx.currentTime, fadeIn / 3);
+    return { s, g };
   }
-  function stopAmb() { if (amb) { amb.forEach(n => { try { n.stop ? n.stop() : clearInterval(n); } catch {} }); amb = null; } }
-  function ambient(kind) {
-    ensure(); stopAmb(); if (!ctx || !kind) return; amb = [];
-    const loopNoise = (freq, q, vol, type = 'lowpass', lfo) => {
-      const s = ctx.createBufferSource(); s.buffer = noiseBuf(3); s.loop = true;
-      const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
-      const g = ctx.createGain(); g.gain.value = vol;
-      if (lfo) { const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = lfo; og.gain.value = vol * .8; o.connect(og); og.connect(g.gain); o.start(); amb.push(o); }
-      s.connect(f); f.connect(g); g.connect(master); s.start(); amb.push(s);
-    };
-    if (kind === 'rain') loopNoise(2600, .4, .06, 'highpass');
-    if (kind === 'wind') loopNoise(500, .6, .05, 'lowpass', .12);
-    if (kind === 'room') loopNoise(180, .5, .03, 'lowpass');
-    if (kind === 'car') loopNoise(220, .7, .07, 'lowpass', .5);
-    if (kind === 'night') { loopNoise(400, .5, .015); amb.push(setInterval(() => { tone(4200, .05, 'sine', .03); tone(4300, .05, 'sine', .03, .08); }, 900)); }
-    if (kind === 'day') { loopNoise(700, .5, .012); amb.push(setInterval(() => { if (Math.random() < .5) { tone(2400 + Math.random() * 900, .07, 'sine', .04); tone(2900 + Math.random() * 900, .06, 'sine', .035, .1); } }, 1300)); }
-    if (kind === 'fire') { loopNoise(900, .3, .02); amb.push(setInterval(() => noise(.04, 3000, 2, .06), 230)); }
+  function stopLoop(l, out = .8) { if (!l || !ctx) return; try { l.g.gain.setTargetAtTime(0, ctx.currentTime, out / 3); l.s.stop(ctx.currentTime + out + .2); } catch {} }
+  async function ambient(kind) {
+    ensure(); const name = AMB[kind] || kind || null;
+    if (name === ambName) return;
+    stopLoop(amb); amb = null; ambName = name;
+    if (!name || !ctx) return;
+    await load(name); if (ambName === name) amb = loop(name, ambG);
   }
-  function tune(kind) { // tiny looping melodies
-    ensure(); if (music) { clearInterval(music); music = null; } if (!ctx || !kind) return;
-    const seqs = {
-      run: [523, 659, 784, 880, 784, 659, 587, 659, 784, 1046, 880, 784],
-      soft: [392, 523, 659, 587, 523, 440, 392, 440],
-    };
-    const seq = seqs[kind], step = kind === 'run' ? 170 : 420; let i = 0;
-    music = setInterval(() => { tone(seq[i % seq.length], step / 1000 * 1.6, 'triangle', .07); if (i % 4 === 0) tone(seq[i % seq.length] / 2, step / 1000 * 3, 'sine', .05); i++; }, step);
+  async function tune(kind) {
+    ensure(); const name = MUS[kind] || kind || null;
+    if (name === musName) return;
+    stopLoop(mus, 1.2); mus = null; musName = name;
+    if (!name || !ctx) return;
+    await load(name); if (musName === name) mus = loop(name, musG, .6);
   }
+  const ALIAS = { pop: 'ui-pop', swish: 'whoosh', bark: 'dog-bark', growl: 'dog-growl', squeal: 'puppy-squeal', crunch: 'dog-crunch' };
   return {
-    ensure, ambient, tune, stopAll() { stopAmb(); tune(null); },
-    pop: () => tone(660, .07, 'sine', .12, 0, 880),
-    blip: () => tone(980, .04, 'sine', .04),
-    swish: () => noise(.18, 1800, .6, .12),
-    page: () => { noise(.25, 3000, .4, .08, 'highpass'); tone(520, .1, 'sine', .05, .05); },
-    stamp: () => { noise(.12, 300, 1, .3, 'lowpass'); tone(110, .15, 'sine', .25); },
-    scream: (d = .7) => { tone(900, d, 'square', .06, 0, 1500); tone(1200, d * .8, 'sawtooth', .03, .05, 1800); },
-    yip: () => { tone(800, .09, 'square', .07, 0, 1100); },
-    bark: () => { noise(.09, 700, 2, .25); tone(320, .12, 'square', .08, 0, 220); },
-    growl: () => { tone(90, .6, 'sawtooth', .06, 0, 80); },
-    chime: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .5, 'sine', .07, i * .09)),
-    munch: () => { noise(.06, 1500, 1, .12); setTimeout(() => noise(.06, 1300, 1, .12), 130); },
-    voice: () => { tone(500, .15, 'triangle', .06, 0, 420); tone(420, .15, 'triangle', .06, .17, 500); },
+    ensure, ambient, tune, play, stopAll() { ambient(null); tune(null); },
+    sfx: (n, o) => play(ALIAS[n] || n, o),
+    pop: () => play('ui-pop', { vol: .5 }),
+    blip: () => play('ui-pop', { vol: .18, rate: 1.5 }),
+    swish: () => play('whoosh', { vol: .6 }),
+    page: () => play('page-flip', { vol: .8 }),
+    stamp: () => play('stamp'),
+    scream: (d = .7) => play('puppy-squeal', { vol: .7, rate: .95 + Math.random() * .15 }),
+    yip: () => play('dog-bark', { vol: .45, rate: 1.35 }),
+    bark: () => play('dog-bark', { vol: .8, rate: .95 + Math.random() * .1 }),
+    growl: () => play('dog-growl', { vol: .8 }),
+    chime: () => play('chime', { vol: .7 }),
+    munch: () => play('dog-crunch', { vol: .8 }),
+    voice: () => play('cctv-beep', { vol: .6 }),
   };
 })();
 

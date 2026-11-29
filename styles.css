@@ -89,10 +89,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .actor.running .sprite > svg { animation: bob .18s ease-in-out infinite alternate; }
 .actor.shake .sprite > svg { animation: shake .09s linear infinite; }
 .actor.hop .sprite > svg { animation: hop .45s ease-out; }
-.actor .tail { transform-box: fill-box; transform-origin: 15% 85%; }
-.actor.wag .tail { animation: wag .28s ease-in-out infinite alternate; }
-.actor .head { transform-box: fill-box; transform-origin: 70% 85%; }
-.actor.tilt .head { animation: tilt 1.6s ease-in-out infinite alternate; }
+.actor .tail:not([transform]) { transform-box: fill-box; transform-origin: 15% 85%; }
+.actor.wag .tail:not([transform]) { animation: wag .28s ease-in-out infinite alternate; }
+.actor .head:not([transform]) { transform-box: fill-box; transform-origin: 70% 85%; }
+.actor.tilt .head:not([transform]) { animation: tilt 1.6s ease-in-out infinite alternate; }
 .actor.ghost { opacity: .0; }
 @keyframes bob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
 @keyframes shake { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(-2px, 1px) rotate(-1.5deg); } 50% { transform: translate(2px, -1px) rotate(1.5deg); } 75% { transform: translate(-1px, -1px) rotate(-1deg); } }
@@ -283,7 +283,30 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .actor.walking .sprite > svg, .actor.running .sprite > svg, .actor.shake .sprite > svg, .actor.wag .tail, .actor.tilt .head { animation: none !important; }
+  .actor.walking .sprite > svg, .actor.running .sprite > svg, .actor.shake .sprite > svg, .actor.wag .tail, .actor.tilt .head:not([transform]) { animation: none !important; }
   .rain, .snowfall { animation: none; }
   #frame { transition: none; }
 }
+
+/* quotes are visibly quotes */
+#bubble.quote { border-color: var(--rose); border-left: 6px solid var(--wine); }
+#bubble.quote #line { font-style: italic; }
+#bubble.quote .q-src { display: block; margin-top: 4px; font: 800 11.5px/1.2 var(--ui); color: var(--wine); opacity: .8; }
+.q-src:empty { display: none; }
+.page-quote .q-label { font: 800 11px/1 var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--wine); margin-bottom: 6px; }
+
+/* paw writing the diary */
+.page-inner, #bubble { position: relative; }
+.paw-pen { position: absolute; z-index: 5; pointer-events: none; opacity: 0; transform: translate(0, 10px) rotate(-6deg); transition: opacity .25s, left .07s linear, top .12s ease-out; }
+.paw-pen.on { opacity: 1; animation: scribble .16s ease-in-out infinite alternate; }
+.paw-pen.away { opacity: 0; transform: translate(30px, 40px) rotate(10deg); transition: opacity .35s, transform .4s; animation: none; }
+.paw-pen svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .18)); }
+@keyframes scribble { from { transform: translate(0, 0) rotate(-6deg); } to { transform: translate(2px, -3px) rotate(-1deg); } }
+.caret { display: inline-block; width: 1px; height: 1em; vertical-align: -.1em; }
+.pending { opacity: 0; transform: translateY(8px); }
+.page-quote, .page-link, #page .btn-next { transition: opacity .35s, transform .35s; }
+/* a picture on every diary page */
+.page-art { width: 132px; height: 112px; margin: 2px auto 10px; padding: 6px; background: #fff; border-radius: 6px; box-shadow: 0 3px 10px rgba(60, 30, 10, .18); transform: rotate(-2.5deg); position: relative; }
+.page-art::before { content: ""; position: absolute; left: 50%; top: -9px; width: 54px; height: 18px; transform: translateX(-50%) rotate(3deg); background: rgba(231, 154, 165, .55); border-radius: 2px; }
+.page-art svg { width: 100%; height: 100%; display: block; }
+.book-page .page-art { width: 160px; height: 136px; }
