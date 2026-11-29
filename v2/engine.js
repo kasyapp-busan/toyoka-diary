@@ -11,7 +11,7 @@ const AUTO = new URLSearchParams(location.search).has('auto'); // test autopilot
 const autoWait = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- storage (never throws) ---------- */
-const KEY = 'toyoka-diary-v1';
+const KEY = 'toyoka-diary-v2'; // v2 keeps its own progress (v1 shares the same site)
 const store = {
   get() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } },
   set(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} },
@@ -243,15 +243,58 @@ function sparkle(wx, wy, n = 6) {
   }
 }
 
+/* ---------- the paw that writes the diary ---------- */
+const PAW_PEN = `<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg">
+<g transform="rotate(28 45 45)"><rect x="40" y="-4" width="11" height="52" rx="3" fill="#f2c94c" stroke="#5b4034" stroke-width="3"/>
+<rect x="40" y="-4" width="11" height="9" rx="3" fill="#e79aa5" stroke="#5b4034" stroke-width="3"/>
+<path d="M40 48l5.5 13 5.5-13z" fill="#e2b98a" stroke="#5b4034" stroke-width="3" stroke-linejoin="round"/><path d="M44 57l1.5 4 1.5-4z" fill="#2b211d"/></g>
+<path d="M30 52c-10 3-16 14-12 24 4 9 16 13 28 11 13-2 22-11 21-21-1-9-9-14-17-13" fill="#d9843b" stroke="#5b4034" stroke-width="3.2" stroke-linejoin="round"/>
+<path d="M27 78c6 5 17 6 26 3" fill="none" stroke="#fff4e2" stroke-width="7" stroke-linecap="round"/>
+<ellipse cx="33" cy="58" rx="6" ry="5" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/><ellipse cx="45" cy="54" rx="5.5" ry="4.6" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/>
+<ellipse cx="56" cy="57" rx="5" ry="4.3" fill="#fff4e2" stroke="#5b4034" stroke-width="2.4"/></svg>`;
+let writer = null; // { finish() } while a paw is writing
+function handwrite(el, text, { speed = 32, host, size = 64 } = {}) {
+  return new Promise(res => {
+    el.textContent = '';
+    if (AUTO || REDUCED) { el.textContent = text; res(); return; }
+    const written = document.createTextNode(''); const caret = document.createElement('span'); caret.className = 'caret';
+    el.append(written, caret);
+    const paw = document.createElement('div'); paw.className = 'paw-pen'; paw.innerHTML = PAW_PEN;
+    paw.style.width = paw.style.height = size + 'px';
+    const H = host || el.parentElement; H.appendChild(paw);
+    let i = 0, done = false, tm = null, lastSnd = 0;
+    const place = () => {
+      const hr = H.getBoundingClientRect(), cr = caret.getBoundingClientRect();
+      paw.style.left = (cr.left - hr.left + H.scrollLeft - size * .33) + 'px';
+      paw.style.top = (cr.top - hr.top + H.scrollTop + cr.height * .55 - size * .08) + 'px';
+    };
+    const finish = () => {
+      if (done) return; done = true; clearTimeout(tm);
+      written.textContent = text; caret.remove(); paw.classList.add('away'); setTimeout(() => paw.remove(), 450);
+      writer = null; res();
+    };
+    writer = { finish };
+    const step = () => {
+      if (done) return;
+      i++; written.textContent = text.slice(0, i); place();
+      const now = performance.now(); if (now - lastSnd > 380) { lastSnd = now; audio.play && audio.play('scratch', { vol: .12, rate: 1.8 }); }
+      if (i >= text.length) { setTimeout(finish, 250); return; }
+      const ch = text[i - 1]; tm = setTimeout(step, /[.,!?…—]/.test(ch) ? speed * 6 : ch === ' ' ? speed * 1.6 : speed);
+    };
+    requestAnimationFrame(() => { place(); paw.classList.add('on'); tm = setTimeout(step, 250); });
+  });
+}
+
 /* ---------- speech (dock) ---------- */
 /* every caption stays until a tap (anywhere outside buttons/pages, and not during a gesture) */
 let advanceResolver = null, shownAt = 0, armed = false;
 const ignoreTap = e => e.target.closest('#page, #seal, .screen, #top, a, button') || touch.classList.contains('on');
 app.addEventListener('pointerdown', e => { armed = !!advanceResolver && !ignoreTap(e) && performance.now() - shownAt > 300; }, true);
-app.addEventListener('pointerup', e => { if (armed && advanceResolver && !ignoreTap(e)) { armed = false; advanceResolver(); } }, true);
+app.addEventListener('pointerup', e => { if (armed && advanceResolver && !ignoreTap(e)) { armed = false; if (writer) writer.finish(); else advanceResolver(); } }, true);
 async function say(name, text, { voice = false, quote = false, src = '', tag = '' } = {}) {
   who.textContent = tag || (quote ? `${name} · цитата из видео` : voice ? `${name} · пишет в дневник` : (name || ''));
-  line.textContent = quote ? `«${text}»` : text;
+  if (writer) writer.finish();
+  if (voice) handwrite(line, text, { host: bubble, size: 54, speed: 30 }); else line.textContent = quote ? `«${text}»` : text;
   let srcEl = bubble.querySelector('.q-src');
   if (!srcEl) { srcEl = document.createElement('span'); srcEl.className = 'q-src'; bubble.insertBefore(srcEl, $('#tap-more')); }
   srcEl.textContent = quote && src ? src : '';
@@ -272,7 +315,7 @@ async function say(name, text, { voice = false, quote = false, src = '', tag = '
 }
 const olga = (text, o) => say('Оля', text, Object.assign({ quote: true }, o));
 const toyo = (text, o) => say('Тоёка', text, Object.assign({ voice: true }, o));
-function hush() { bubble.classList.remove('on', 'waiting'); }
+function hush() { if (writer) writer.finish(); bubble.classList.remove('on', 'waiting'); }
 
 /* ---------- gestures ---------- */
 const HINT_SVG = `<svg viewBox="0 0 48 48"><circle class="ring" cx="18" cy="10" r="14" fill="none" stroke="#7a2335" stroke-width="3" pathLength="100" transform="rotate(-90 18 10)"/>
@@ -485,6 +528,9 @@ const pageEl = $('#page');
 const PAGES = []; // registry filled by story.js (in reading order)
 function yt(id, t) { return `https://www.youtube.com/watch?v=${id}${t ? `&t=${t}s` : ''}`; }
 function fillPage(root, pg) {
+  let art = root.querySelector('.page-art');
+  if (!art) { art = document.createElement('div'); art.className = 'page-art'; const dt = root.querySelector('.page-date'); dt.parentNode.insertBefore(art, dt); }
+  art.innerHTML = pg.art ? artSVG(pg.art) : ''; art.hidden = !pg.art;
   $('.page-date', root).textContent = pg.date || '';
   $('.page-voice', root).textContent = pg.voice || '';
   const q = $('.page-quote', root);
@@ -513,6 +559,14 @@ async function page(pg) {
   pageEl.hidden = false; pageEl.scrollTop = 0;
   await nextFrame(); await nextFrame();
   pageEl.classList.add('on'); audio.page();
+  const rest = ['.page-quote', '.page-link', '.btn-next'].map(s => $(s, pageEl));
+  rest.forEach(r => r.classList.add('pending'));
+  await sleep(450);
+  const skip = e => { if (writer && !e.target.closest('a, button')) writer.finish(); };
+  pageEl.addEventListener('pointerup', skip);
+  await handwrite($('.page-voice', pageEl), pg.voice || '', { host: $('.page-inner', pageEl), size: 88, speed: 34 });
+  pageEl.removeEventListener('pointerup', skip);
+  rest.forEach((r, i) => setTimeout(() => r.classList.remove('pending'), 120 * i));
   await new Promise(res => { $('.btn-next', pageEl).onclick = () => { audio.pop(); res(); }; if (AUTO) setTimeout(res, 1100); });
   pageEl.classList.remove('on');
   await sleep(450);

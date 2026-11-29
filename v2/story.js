@@ -57,77 +57,77 @@ const VID = k => ({ kzPk2q_jJvQ: 'kzPk2q-jJvQ', idWst4n_buI: 'idWst4n-buI', iqFj
 function src(k, t) { return { vid: VID(k), t, title: V[k][0], vdate: V[k][1] }; }
 
 
-def('p-dance', { chapter: 'Пролог', date: '28 сентября 2022 · ночь на даче', voice: T('pg.dance'),
-  quote: 'Все танцуют / Тоека: дорогой дневник мне не передать какой стыд я пережил в эту ночь 😂', who: 'комментарий зрителя · 759 ♥', ...src('cRGqXA2S9WM') });
-def('p-stairs', { chapter: 'Глава 1 · Шерстяной носочек', date: '14 декабря 2021', voice: T('pg.stairs'),
+def('p-dance', { art: 'toyo-embarrassed', chapter: 'Пролог', date: '28 сентября 2022 · ночь на даче', voice: T('pg.dance'),
+  ...src('cRGqXA2S9WM') });
+def('p-stairs', { art: 'chimin-horror', chapter: 'Глава 1 · Шерстяной носочек', date: '14 декабря 2021', voice: T('pg.stairs'),
   quote: 'Ты что, это собака на лестницу? Ты ж не кошка!', ...src('VFLjQkjs1N8', 726) });
-def('p-pad', { chapter: 'Глава 1 · Шерстяной носочек', date: '14 декабря 2021', voice: T('pg.pad'),
+def('p-pad', { art: 'toyoka-puppy-sit', chapter: 'Глава 1 · Шерстяной носочек', date: '14 декабря 2021', voice: T('pg.pad'),
   quote: 'Она пахнет шерстяным носочком', ...src('VFLjQkjs1N8', 1504) });
-def('p-sweater', { chapter: 'Глава 2 · Такояки', date: '17 декабря 2021', voice: T('pg.sweater'),
+def('p-sweater', { art: 'pup-betrayed', chapter: 'Глава 2 · Такояки', date: '17 декабря 2021', voice: T('pg.sweater'),
   quote: 'Сиба-ину, друзья, как поросята, которых вот режут, вот так он может визжать! Все соседи, наверное, думают, что мы тут собаку убиваем, а мы всего лишь ему одежду примеряем… Смотрит как на предателя!', ...src('Ux9LFzOpUDU', 1218) });
-def('p-poddelka', { chapter: 'Глава 2 · Такояки', date: '17 декабря 2021', voice: T('pg.poddelka'),
+def('p-poddelka', { art: 'toyoka-puppy-greet', chapter: 'Глава 2 · Такояки', date: '17 декабря 2021', voice: T('pg.poddelka'),
   quote: 'Чё ты так радуешься-то? Я тебя хвалила, что ты независимая собака… Поломалась моя сиба-ину, что-то подделочка какая-то! Подделка! Давайте мне нормальную сиба-ину!', ...src('Ux9LFzOpUDU', 668) });
-def('p-takoyaki', { chapter: 'Глава 2 · Такояки', date: '16 января 2022', voice: T('pg.takoyaki'),
+def('p-takoyaki', { art: 'toyoka-puppy-curl', chapter: 'Глава 2 · Такояки', date: '16 января 2022', voice: T('pg.takoyaki'),
   quote: 'Миланка назвала Тоёку Такояки — так вот у меня приклеилось с тех пор', ...src('2jfiMTBTKt4', 296) });
-def('p-wallpaper', { chapter: 'Глава 3 · Самурай', date: '11 апреля 2022', voice: T('pg.wallpaper'),
+def('p-wallpaper', { art: 'wallpaper-torn', chapter: 'Глава 3 · Самурай', date: '11 апреля 2022', voice: T('pg.wallpaper'),
   quote: 'Обои… отомстил, козёл! … Пока папа дома заклеивает обои, Тоёку выгнали, да, он наказан', ...src('kzPk2q_jJvQ', 1197) });
-def('p-creek', { chapter: 'Глава 3 · Самурай', date: '23 июня 2022', voice: T('pg.creek'),
+def('p-creek', { art: 'toyo-shocked', chapter: 'Глава 3 · Самурай', date: '23 июня 2022', voice: T('pg.creek'),
   quote: 'Городской парень, такой же как Ангелина, не может даже из ручья попить… намочил лапы, чуть не помер со страху', ...src('GAMgYACH4U0', 395) });
-def('p-rock', { chapter: 'Глава 3 · Самурай', date: '27 августа 2022', voice: T('pg.rock'),
+def('p-rock', { art: 'toyoka-adult-lie', chapter: 'Глава 3 · Самурай', date: '27 августа 2022', voice: T('pg.rock'),
   quote: 'Зачем кровать этой собаке — самый удобный камень в мире, дрыхнет!', ...src('jk5pG13IxJA', 1880) });
-def('p-doghouse', { chapter: 'Глава 3 · Самурай', date: '28 сентября 2022', voice: T('pg.doghouse'),
+def('p-doghouse', { art: 'toyoka-adult-peek', chapter: 'Глава 3 · Самурай', date: '28 сентября 2022', voice: T('pg.doghouse'),
   quote: 'Ночью шёл дождь, он залез в эту будку с горем пополам, теперь не вылезает оттуда — то было не затащишь, теперь не вытащишь', ...src('cRGqXA2S9WM', 1252) });
-def('p-car', { chapter: 'Глава 4 · Деревенская собачка', date: '19 июля 2023', voice: T('pg.car'),
+def('p-car', { art: 'toyoka-adult-window', chapter: 'Глава 4 · Деревенская собачка', date: '19 июля 2023', voice: T('pg.car'),
   quote: 'Опять его укачивает…', ...src('idWst4n_buI', 338) });
-def('p-net', { chapter: 'Глава 4 · Деревенская собачка', date: '19 июля 2023', voice: T('pg.net'),
+def('p-net', { art: 'toyo-love', chapter: 'Глава 4 · Деревенская собачка', date: '19 июля 2023', voice: T('pg.net'),
   quote: 'По факту вот эта сетка у нас сделана была исключительно из-за Тоёки… мне жалко его было привязывать к будке, мне хотелось, чтобы он бегал туда-сюда, гулял', ...src('idWst4n_buI', 785) });
-def('p-village', { chapter: 'Глава 4 · Деревенская собачка', date: '21 июля 2023', voice: T('pg.village'),
+def('p-village', { art: 'toyoka-adult-run', chapter: 'Глава 4 · Деревенская собачка', date: '21 июля 2023', voice: T('pg.village'),
   quote: 'Тоёка наш сейчас там на даче один, ну с курочками… не привязываю ничего, он там гуляет, курочек сторожит. Тоёка совсем стал деревенской собачкой', ...src('iqFjDU_gZVM', 1190) });
-def('p-raccoon', { chapter: 'Глава 4 · Деревенская собачка', date: 'лето 2023 · полтретьего ночи', voice: T('pg.raccoon'),
+def('p-raccoon', { art: 'raccoon-hiss', chapter: 'Глава 4 · Деревенская собачка', date: 'лето 2023 · полтретьего ночи', voice: T('pg.raccoon'),
   quote: 'Один раз Тоёка здесь сцепился с енотом… в полтретьего ночи… Тоёка орёт как резаный, и енот орёт… мне показалось, что Тоёка дерётся с каким-то привидением… на трясущихся ногах просто вышла и пошла их разнимать', ...src('cf8nBtFN1T0', 1197) });
-def('p-hachiko', { chapter: 'Глава 4 · Деревенская собачка', date: '1 августа 2023', voice: T('pg.hachiko'),
+def('p-hachiko', { art: 'toyoka-adult-sit', chapter: 'Глава 4 · Деревенская собачка', date: '1 августа 2023', voice: T('pg.hachiko'),
   quote: 'Что там так романтично сидишь, как Хатико в тумане? Счастье ему здесь, конечно, раздолье! Где ещё так побегаешь в Корее? Нигде… здесь просто рай для животных', ...src('FnaZEwD2MmQ', 101) });
-def('p-bread', { chapter: 'Глава 4 · Деревенская собачка', date: '31 октября 2023', voice: T('pg.bread'),
+def('p-bread', { art: 'bread-half', chapter: 'Глава 4 · Деревенская собачка', date: '31 октября 2023', voice: T('pg.bread'),
   quote: 'Он так любит хлебушек, друзья, просто какой-то пипец: дай ему на выбор кусок мяса и хлебушек — он схватит этот хлебушек и убежит… половину съест, а половину ходит по всему участку и закапывает', ...src('JtpQio2lWMM', 354) });
-def('p-exile', { chapter: 'Глава 4 · Деревенская собачка', date: 'зима 2023–2024', voice: T('pg.exile'),
+def('p-exile', { art: 'toyo-determined', chapter: 'Глава 4 · Деревенская собачка', date: 'зима 2023–2024', voice: T('pg.exile'),
   quote: 'Тоёка, друзья, у нас сейчас живёт дома, потому что он научился убегать отсюда… просто зубами разгрызает, пролезает и убегает… привязывать я его не хочу, пришлось отвезти его домой', ...src('l6zInH0TSbQ', 1058) });
-def('p-vzad', { chapter: 'Глава 4 · Деревенская собачка', date: '4 марта 2024', voice: T('pg.vzad'),
+def('p-vzad', { art: 'toyoka-adult-hanbok', chapter: 'Глава 4 · Деревенская собачка', date: '4 марта 2024', voice: T('pg.vzad'),
   quote: 'У него начали течь глаза, так как он привык к улице… Короче, ему дома хреново, нужно его срочно везти взад на дачу. Да: «Отвезите меня взад, мне здесь хреново, я тут сдохну! Мало того что жарко, так ещё одевают всякое!»', ...src('GFTfmdvyYF0', 751) });
-def('p-home', { chapter: 'Глава 4 · Деревенская собачка', date: 'лето 2024', voice: T('pg.home'),
+def('p-home', { art: 'toyo-happy', chapter: 'Глава 4 · Деревенская собачка', date: 'лето 2024', voice: T('pg.home'),
   quote: 'Сейчас его отвези домой — он ни одного дня, наверное, там не проживёт, с ума сойдёт в этих четырёх стенах', ...src('E19jympuKsc', 431) });
-def('p-jindo', { chapter: 'Глава 5 · Акела', date: '2024', voice: T('pg.jindo'),
+def('p-jindo', { art: 'toyo-smug', chapter: 'Глава 5 · Акела', date: '2024', voice: T('pg.jindo'),
   quote: 'Недавно соседка приходила… чиндо… раза в два больше, чем Тоёка… он как волк себя ведёт', ...src('fYbR1LdmPpo', 185) });
-def('p-hunter', { chapter: 'Глава 5 · Акела', date: 'ноябрь 2024', voice: T('pg.hunter'),
+def('p-hunter', { art: 'fight-cloud', chapter: 'Глава 5 · Акела', date: 'ноябрь 2024', voice: T('pg.hunter'),
   quote: 'Казалось бы, такая миленькая, хорошенькая сиба — и такая машина смерти!', ...src('fYbR1LdmPpo', 80) });
-def('p-akela', { chapter: 'Глава 5 · Акела', date: 'ноябрь 2024', voice: T('pg.akela'),
+def('p-akela', { art: 'wolf-shadow', chapter: 'Глава 5 · Акела', date: 'ноябрь 2024', voice: T('pg.akela'),
   quote: 'Это не Тоека! Это целый Акелла! И он не промахивается. А уж на камне, так вообще вожак стаи волков на отдыхе.', who: 'комментарий зрительницы · 722 ♥ и сердечко от Оли', ...src('fYbR1LdmPpo') });
-def('p-neutral', { chapter: 'Глава 6 · Таёшечкин', date: '8 апреля 2025', voice: T('pg.neutral'),
+def('p-neutral', { art: 'valera-happy', chapter: 'Глава 6 · Таёшечкин', date: '8 апреля 2025', voice: T('pg.neutral'),
   quote: 'Вышли за пределы участка — и всё, нет никакой агрессии… На нейтральной территории нужно собак знакомить.', ...src('ZhA5w71sZ5c', 2414) });
-def('p-cups', { chapter: 'Глава 6 · Таёшечкин', date: '15 апреля 2025', voice: T('pg.cups'),
+def('p-cups', { art: 'cups', chapter: 'Глава 6 · Таёшечкин', date: '15 апреля 2025', voice: T('pg.cups'),
   quote: 'Ты же уже старенький, куда ты столько бегаешь? … Тоёка сам стал щенком… они вместе носятся, как кони', ...src('p7wuNp6saNs', 521) });
-def('p-sibas', { chapter: 'Глава 6 · Таёшечкин', date: '12 мая 2025 · 5 утра', voice: T('pg.sibas'),
+def('p-sibas', { art: 'toyoka-adult-wings', chapter: 'Глава 6 · Таёшечкин', date: '12 мая 2025 · 5 утра', voice: T('pg.sibas'),
   quote: 'У нас сейчас 5:00 утра… Тоёка у нас вчера убежал… Замок целый, он не поломан… Удержать их невозможно. Они научатся летать, но они всё равно убегут. Это сибы.', ...src('yIEmrxLHLDY', 995) });
-def('p-shlyalsya', { chapter: 'Глава 6 · Таёшечкин', date: '12 мая 2025', voice: T('pg.shlyalsya'),
+def('p-shlyalsya', { art: 'toyoka-adult-sneak', chapter: 'Глава 6 · Таёшечкин', date: '12 мая 2025', voice: T('pg.shlyalsya'),
   quote: 'Здравствуйте. Ты где был? Шлялся сутки. Иди сюда, Тоёка. Иди мяско дам… Сейчас подойду — он убежит, кажется, опять привяжут…', ...src('yIEmrxLHLDY', 1317) });
-def('p-nosik', { chapter: 'Глава 7 · Герой нашего времени', date: '6 августа 2025', voice: T('pg.nosik'),
+def('p-nosik', { art: 'nosik-kitten', chapter: 'Глава 7 · Герой нашего времени', date: '6 августа 2025', voice: T('pg.nosik'),
   quote: 'Я котёнка назвала Носик, потому что у него очень длинный носик', ...src('xQtQIxHAEdw', 10) });
-def('p-tsar', { chapter: 'Глава 7 · Герой нашего времени', date: 'октябрь — ноябрь 2025', voice: T('pg.tsar'),
+def('p-tsar', { art: 'toyoka-adult-proud', chapter: 'Глава 7 · Герой нашего времени', date: 'октябрь — ноябрь 2025', voice: T('pg.tsar'),
   quote: 'Булка на ножках! Ты же моя радость, ты моя безупречная собака, особенно в сравнении с другими… Никогда я не был таким царём!', ...src('ZaRHafqmUDM', 195) });
-def('p-restaurant', { chapter: 'Глава 7 · Герой нашего времени', date: '13 ноября 2025', voice: T('pg.restaurant'),
+def('p-restaurant', { art: 'chicken-chopped', chapter: 'Глава 7 · Герой нашего времени', date: '13 ноября 2025', voice: T('pg.restaurant'),
   quote: 'Возможно, она выглядит для него слишком реалистично… Он говорит: «Я не убийца, Оля. Сделай мне, как в ресторане»… Ещё бы белую скатерть накрыли мне и на тарелочку положили', ...src('dpCkZmO_A0', 783) });
-def('p-eggs', { chapter: 'Глава 7 · Герой нашего времени', date: 'январь 2026 · камера №2', voice: T('pg.eggs'),
+def('p-eggs', { art: 'toyoka-adult-heist', chapter: 'Глава 7 · Герой нашего времени', date: 'январь 2026 · камера №2', voice: T('pg.eggs'),
   quote: 'За яйцами так ходит, как на фабрику, по расписанию', ...src('xk2jMhj89iw', 250) });
-def('p-hen', { chapter: 'Глава 7 · Герой нашего времени', date: 'январь 2026', voice: T('pg.hen'),
+def('p-hen', { art: 'ledger', chapter: 'Глава 7 · Герой нашего времени', date: 'январь 2026', voice: T('pg.hen'),
   quote: 'Я думаю, что Тоёка эту курицу отбил… Камера не врала… Собака спасла. Ой, я не могу, я сейчас расплачусь, друзья. И моя Таёшечка спасла курицу!', ...src('xk2jMhj89iw', 905) });
-def('p-duck', { chapter: 'Глава 7 · Герой нашего времени', date: '14 января 2026 · около 22:00', voice: T('pg.duck'),
+def('p-duck', { art: 'manty', chapter: 'Глава 7 · Герой нашего времени', date: '14 января 2026 · около 22:00', voice: T('pg.duck'),
   quote: 'Где герой нашего времени? Где моя героическая сиба? Ты единственный у нас не зря ешь корм!', ...src('v8iUtK3Zi_E', 524) });
-def('p-king', { chapter: 'Глава 7 · Герой нашего времени', date: 'февраль 2026', voice: T('pg.king'),
+def('p-king', { art: 'nosik-offended', chapter: 'Глава 7 · Герой нашего времени', date: 'февраль 2026', voice: T('pg.king'),
   quote: 'Тоёка, ты что, рыжий диктатор? Ты Ким Чен Ын? Ты зачем кота выгнал-то?', ...src('v8iUtK3Zi_E', 1350) });
-def('p-fur', { chapter: 'Эпилог', date: '14 апреля 2026', voice: T('pg.fur'),
+def('p-fur', { art: 'nest-tree', chapter: 'Эпилог', date: '14 апреля 2026', voice: T('pg.fur'),
   quote: 'Сезон линьки у Тоёки совпадает с сезоном гнездования у маленьких лесных птичек… Забирают вот эту его шерсть и вьют из неё гнёзда себе', ...src('4de8rthojA0', 2477) });
-def('p-arrest', { chapter: 'Эпилог', date: '18 ноября 2026', voice: T('pg.arrest'),
+def('p-arrest', { art: 'toyoka-adult-sulk', chapter: 'Эпилог', date: '18 ноября 2026', voice: T('pg.arrest'),
   quote: 'Он на Пушкина смотрит как на какое-то недоразумение. Ты вообще что? Курица, собака, мышь. Ты что вообще такое?', ...src('hCNSLraDJXE', 1260) });
-def('p-last', { chapter: 'Эпилог', date: '26 декабря 2026', voice: T('pg.last'),
+def('p-last', { art: 'toyoka-adult-run', chapter: 'Эпилог', date: '26 декабря 2026', voice: T('pg.last'),
   quote: 'Вот так мы выглядим с Таёкой, когда гости уехали. Свобода!', ...src('4VbbDHtgptQ', 1496) });
 
 /* ============ helpers ============ */
