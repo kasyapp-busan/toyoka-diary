@@ -209,7 +209,7 @@ function cloud(a, { kind = 'thought', items = [], w = 82, h = 40, top = 6, side 
   const host = document.createElement('div');
   host.className = 'cloud-host ' + kind;
   const vr = view.getBoundingClientRect();
-  const W = vr.width * w / 100, H = vr.height * h / 100;
+  const W = Math.min(vr.width * w / 100, 560), H = Math.min(vr.height * h / 100, 260);
   const left = (vr.width - W) / 2, topPx = vr.height * top / 100;
   host.style.left = left + 'px'; host.style.top = topPx + 'px'; host.style.width = W + 'px'; host.style.height = H + 'px';
   const d = cloudPath(W, H);
@@ -335,5 +335,414 @@ function cctvClock(text) {
   if (!c) { c = document.createElement('div'); c.className = 'cctv-clock'; frame.appendChild(c); }
   c.textContent = text || ''; c.hidden = !text; return c;
 }
-Object.assign(G, { eyes, glow, cctvClock, waitTap, speedLines, burst, emote, fadeOut, fadeIn, iris, timecard, CLOCK, manga, cloud, rope, carryIn, handIn, bigTitle, LAYOUTS });
+/* ---------- half open-world free-roam mode (Mac keyboard + trackpad + iPad touch) ---------- */
+function roam({
+  dog,
+  puppy = false,
+  bounds,
+  platforms = [],
+  hotspots = [],
+  companion = null,
+  goalText = '',
+  onBark = null,
+  onDig = null,
+  sandbox = false,
+  onSeason = null,
+  initialSeason = 'summer',
+  onExit = null,
+} = {}) {
+  const hud = $('#roam-hud');
+  const minX = bounds ? bounds[0] : 80;
+  const maxX = bounds ? bounds[1] : Math.max(400, G.cam.sceneW - 80);
+  const P = puppy ? 'toyoka-puppy-' : 'toyoka-adult-';
+  const idlePose = P + 'stand', walkPose = P + 'walk', runPose = puppy ? 'toyoka-puppy-walk' : 'toyoka-adult-run';
+
+  if (AUTO) {
+    return (async () => {
+      G.label && G.label(goalText);
+      await sleep(350);
+      const goal = hotspots.find(h => h.goal) || hotspots[0];
+      if (goal) {
+        await dog.move(goal.x, { speed: 340, anim: 'running' });
+        if (goal.onUse) await goal.onUse(dog, { finish: () => {}, toast: () => {}, done: new Set() });
+      }
+      G.label && G.label('');
+      return goal ? goal.id : null;
+    })();
+  }
+
+  return new Promise(resolve => {
+    let active = true, busy = false, moved = false;
+    let targetX = null, pointerDown = false;
+    let holdTime = 0, onPlatform = null, jumping = false, jumpT = 0, jumpFromY = dog.y, jumpToY = dog.y;
+    let compPose = companion ? companion.name : '';
+    let lastTs = performance.now(), raf = 0, toastTm = null;
+    const keys = new Set();
+    const done = new Set();
+    const markers = new Map();
+
+    G.hush && G.hush();
+    G.label && G.label(goalText);
+
+    // Build roam HUD
+    hud.innerHTML = `
+      <div class="roam-topbar">
+        ${sandbox ? `<div class="roam-seasons" role="radiogroup" aria-label="Погода и сезон">
+          <button type="button" data-s="summer" class="${initialSeason === 'summer' ? 'active' : ''}">Лето</button>
+          <button type="button" data-s="autumn" class="${initialSeason === 'autumn' ? 'active' : ''}">Осень</button>
+          <button type="button" data-s="winter" class="${initialSeason === 'winter' ? 'active' : ''}">Зима</button>
+          <button type="button" data-s="night" class="${initialSeason === 'night' ? 'active' : ''}">Ночь</button>
+        </div>` : '<span></span>'}
+        ${sandbox ? `<button type="button" class="roam-exit">В меню</button>` : ''}
+      </div>
+      <div class="roam-bottom">
+        <div class="roam-help">← → / WASD или клик по земле · Space прыжок</div>
+        <div class="roam-actions">
+          <button type="button" class="roam-btn primary muted" data-act="use"><span class="act-label">Осмотреть</span> <kbd>E</kbd></button>
+          <button type="button" class="roam-btn" data-act="jump">Прыг <kbd>Space</kbd></button>
+          <button type="button" class="roam-btn" data-act="bark">Гав <kbd>B</kbd></button>
+          <button type="button" class="roam-btn" data-act="dig">${puppy ? 'Кувырок' : 'Копать'} <kbd>F</kbd></button>
+        </div>
+      </div>
+    `;
+    hud.hidden = false;
+    const helpEl = hud.querySelector('.roam-help');
+    const useBtn = hud.querySelector('[data-act="use"]');
+    const useLabel = useBtn.querySelector('.act-label');
+
+    // Create world-attached hotspot markers
+    function buildMarkers() {
+      world.querySelectorAll('.roam-marker').forEach(n => n.remove());
+      markers.clear();
+      hotspots.forEach(h => {
+        if (h.hidden) return;
+        const m = document.createElement('button');
+        m.type = 'button';
+        m.className = 'roam-marker' + (h.goal ? ' goal' : '') + (done.has(h.id) ? ' done' : '');
+        m.textContent = h.label;
+        m.style.left = h.x + 'px';
+        m.style.top = (h.markerY ?? (G.GROUND - 150)) + 'px';
+        m.addEventListener('pointerdown', e => e.stopPropagation());
+        m.addEventListener('click', e => {
+          e.stopPropagation();
+          if (!active || busy) return;
+          if (Math.abs(dog.x - h.x) <= (h.r || 85)) {
+            triggerSpot(h);
+          } else {
+            pendingSpot = h;
+            targetX = Math.max(minX, Math.min(maxX, h.x));
+          }
+        });
+        world.appendChild(m);
+        markers.set(h.id, m);
+      });
+    }
+    let pendingSpot = null;
+    buildMarkers();
+
+    function toast(text, { who = 'Тоёка', voice = true, ms = 2600 } = {}) {
+      clearTimeout(toastTm);
+      const b = $('#bubble'), w = $('#who'), l = $('#line');
+      if (!b || !w || !l) return;
+      w.textContent = who;
+      l.textContent = text;
+      b.classList.toggle('voice', voice);
+      b.classList.toggle('quote', false);
+      b.classList.toggle('narr', !who);
+      b.classList.remove('waiting');
+      b.classList.add('on');
+      if (ms) toastTm = setTimeout(() => { if (active) b.classList.remove('on'); }, ms);
+    }
+
+    function finish(result = null) {
+      if (!active) return;
+      active = false;
+      cancelAnimationFrame(raf);
+      clearTimeout(toastTm);
+      removeEventListener('keydown', onKeyDown);
+      removeEventListener('keyup', onKeyUp);
+      view.removeEventListener('pointerdown', onPtrDown);
+      view.removeEventListener('pointermove', onPtrMove);
+      removeEventListener('pointerup', onPtrUp);
+      removeEventListener('pointercancel', onPtrUp);
+      world.querySelectorAll('.roam-marker').forEach(n => n.remove());
+      hud.innerHTML = '';
+      hud.hidden = true;
+      dog.rm('walking running');
+      if (companion) companion.rm('walking running');
+      G.label && G.label('');
+      G.hush && G.hush();
+      resolve(result);
+    }
+
+    function nearestSpot() {
+      let best = null, bd = 1e9;
+      for (const h of hotspots) {
+        if (h.hidden) continue;
+        if (h.once && done.has(h.id)) continue;
+        const d = Math.abs(dog.x - h.x);
+        if (d <= (h.r || 90) && d < bd) { bd = d; best = h; }
+      }
+      return best;
+    }
+
+    const ctx = {
+      finish,
+      toast,
+      done,
+      refreshMarkers: buildMarkers,
+      setGoalText: t => G.label && G.label(t),
+    };
+
+    async function triggerSpot(h) {
+      if (!h || busy || !active) return;
+      busy = true; targetX = null; pendingSpot = null;
+      dog.rm('walking running');
+      if (Math.abs(h.x - dog.x) > 12) dog.flip(h.x < dog.x);
+      done.add(h.id);
+      const m = markers.get(h.id);
+      if (m) m.classList.add('done');
+      audio.pop && audio.pop();
+      try {
+        if (h.onUse) await h.onUse(dog, ctx);
+      } finally {
+        if (active) {
+          if (h.goal && !h.stayAfter) { finish(h.id); return; }
+          if (h.once && m) m.remove();
+          dog.pose(idlePose);
+          busy = false;
+        }
+      }
+    }
+
+    async function doBark() {
+      if (busy || !active) return;
+      busy = true; targetX = null;
+      dog.rm('walking running');
+      dog.pose(puppy ? 'toyoka-puppy-greet' : 'toyoka-adult-charge');
+      if (puppy) audio.yip && audio.yip(); else audio.bark && audio.bark();
+      G.letter(puppy ? 'ТЯФ!' : 'ГАВ!', dog.x + (dog.flipped ? -45 : 45), dog.y - dog.h - 14, { size: 34 });
+      const near = nearestSpot();
+      if (onBark) await onBark(dog, near, ctx);
+      else await sleep(420);
+      if (active) { dog.pose(idlePose); busy = false; }
+    }
+
+    async function doDig() {
+      if (busy || !active) return;
+      const near = nearestSpot();
+      if (near && near.action === 'dig') { triggerSpot(near); return; }
+      busy = true; targetX = null;
+      dog.rm('walking running');
+      if (puppy) {
+        dog.pose('toyoka-puppy-belly');
+        audio.yip && audio.yip();
+        G.letter('оп! неваляшка!', dog.x, dog.y - dog.h - 24, { size: 26 });
+        await sleep(850);
+      } else {
+        dog.pose('toyoka-adult-dig');
+        audio.sfx && audio.sfx('dog-dig', { vol: .75 });
+        G.dust(dog.x + (dog.flipped ? 24 : -24), dog.y - 12, 900);
+        await sleep(750);
+      }
+      if (onDig) await onDig(dog, near, ctx);
+      if (active) { dog.pose(idlePose); busy = false; }
+    }
+
+    function doJump() {
+      if (busy || jumping || !active) return;
+      audio.swish && audio.swish();
+      jumping = true; jumpT = 0; jumpFromY = dog.y;
+      const plat = platforms.find(p => dog.x >= p.x1 - 55 && dog.x <= p.x2 + 55);
+      if (!onPlatform && plat) {
+        onPlatform = plat;
+        jumpToY = plat.y;
+        dog.x = Math.max(plat.x1 + 18, Math.min(plat.x2 - 18, dog.x));
+      } else {
+        onPlatform = null;
+        jumpToY = G.GROUND;
+      }
+      dog.rm('walking running');
+      dog.pose(puppy ? 'toyoka-puppy-greet' : 'toyoka-adult-jump');
+    }
+
+    // HUD button bindings
+    hud.querySelector('[data-act="use"]').addEventListener('click', e => { e.stopPropagation(); const n = nearestSpot(); if (n) triggerSpot(n); });
+    hud.querySelector('[data-act="jump"]').addEventListener('click', e => { e.stopPropagation(); doJump(); });
+    hud.querySelector('[data-act="bark"]').addEventListener('click', e => { e.stopPropagation(); doBark(); });
+    hud.querySelector('[data-act="dig"]').addEventListener('click', e => { e.stopPropagation(); doDig(); });
+    if (sandbox) {
+      hud.querySelectorAll('.roam-seasons button').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          hud.querySelectorAll('.roam-seasons button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          audio.pop && audio.pop();
+          onSeason && onSeason(btn.dataset.s, ctx);
+        });
+      });
+      hud.querySelector('.roam-exit').addEventListener('click', e => {
+        e.stopPropagation();
+        audio.pop && audio.pop();
+        finish('exit');
+        onExit && onExit();
+      });
+    }
+
+    // Keyboard bindings (Mac)
+    function onKeyDown(e) {
+      if (!active) return;
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyE', 'KeyB', 'KeyF', 'Enter'].includes(e.code)) {
+        if (!e.metaKey && !e.ctrlKey) e.preventDefault();
+      }
+      keys.add(e.code);
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
+        targetX = null; pendingSpot = null;
+      }
+      if (!e.repeat) {
+        if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') doJump();
+        else if (e.code === 'KeyE' || e.code === 'Enter') { const n = nearestSpot(); if (n) triggerSpot(n); }
+        else if (e.code === 'KeyB') doBark();
+        else if (e.code === 'KeyF') doDig();
+      }
+    }
+    function onKeyUp(e) { keys.delete(e.code); }
+
+    // Pointer / iPad touch movement on #view
+    function setTargetFromEvent(e) {
+      const r = view.getBoundingClientRect();
+      const w = G.toWorld(e.clientX - r.left, e.clientY - r.top);
+      targetX = Math.max(minX, Math.min(maxX, w.x));
+      // Clicking directly on a platform when near it hops onto it!
+      if (!onPlatform) {
+        const plat = platforms.find(p => w.x >= p.x1 && w.x <= p.x2 && w.y <= p.y + 30 && w.y >= p.y - 110);
+        if (plat && Math.abs(dog.x - w.x) < 120) doJump();
+      }
+    }
+    function onPtrDown(e) {
+      if (!active || busy || e.target.closest('#roam-hud, .roam-marker, #top, .screen')) return;
+      pointerDown = true; pendingSpot = null;
+      setTargetFromEvent(e);
+    }
+    function onPtrMove(e) {
+      if (!active || busy || !pointerDown) return;
+      setTargetFromEvent(e);
+    }
+    function onPtrUp() { pointerDown = false; }
+
+    addEventListener('keydown', onKeyDown);
+    addEventListener('keyup', onKeyUp);
+    view.addEventListener('pointerdown', onPtrDown);
+    view.addEventListener('pointermove', onPtrMove);
+    addEventListener('pointerup', onPtrUp);
+    addEventListener('pointercancel', onPtrUp);
+
+    function tick(now) {
+      if (!active) return;
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (!busy) {
+        let vx = 0;
+        const left = keys.has('ArrowLeft') || keys.has('KeyA');
+        const right = keys.has('ArrowRight') || keys.has('KeyD');
+        const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+
+        if (left && !right) vx = -1;
+        else if (right && !left) vx = 1;
+        else if (targetX != null) {
+          const dx = targetX - dog.x;
+          if (Math.abs(dx) > 10) vx = Math.sign(dx);
+          else {
+            targetX = null;
+            if (pendingSpot) { const s = pendingSpot; pendingSpot = null; triggerSpot(s); }
+          }
+        }
+
+        if (vx !== 0) {
+          if (!moved) { moved = true; helpEl.classList.add('faded'); }
+          holdTime += dt;
+          const farTarget = targetX != null && Math.abs(targetX - dog.x) > 220;
+          const sprinting = !puppy && (shift || holdTime > 0.65 || farTarget);
+          const spd = puppy ? 195 : (sprinting ? 375 : 245);
+          const nx = Math.max(minX, Math.min(maxX, dog.x + vx * spd * dt));
+          dog.flip(vx < 0);
+          dog.x = nx;
+
+          // Step down smoothly if walking off a platform
+          if (onPlatform && !jumping && (dog.x < onPlatform.x1 - 12 || dog.x > onPlatform.x2 + 12)) {
+            onPlatform = null;
+            jumping = true; jumpT = 0.25; jumpFromY = dog.y; jumpToY = G.GROUND;
+          }
+
+          if (!jumping) {
+            const want = sprinting ? runPose : walkPose;
+            if (dog.name !== want) dog.pose(want);
+            dog.el.classList.toggle('running', sprinting);
+            dog.el.classList.toggle('walking', !sprinting);
+          }
+          dog.place(dog.x, dog.y);
+        } else {
+          holdTime = 0;
+          if (!jumping) {
+            if (dog.name !== idlePose) dog.pose(idlePose);
+            dog.rm('walking running');
+          }
+        }
+
+        // Handle parabolic jump animation
+        if (jumping) {
+          jumpT += dt / 0.42;
+          if (jumpT >= 1) {
+            jumping = false;
+            dog.y = jumpToY;
+            dog.pose(onPlatform && !puppy ? 'toyoka-adult-lie' : idlePose);
+            dog.place(dog.x, dog.y);
+            if (onPlatform && onPlatform.onLand) onPlatform.onLand(dog, ctx);
+          } else {
+            const base = jumpFromY + (jumpToY - jumpFromY) * jumpT;
+            const arc = Math.sin(jumpT * Math.PI) * 78;
+            dog.y = base - arc;
+            dog.place(dog.x, dog.y);
+          }
+        }
+
+        // Smooth camera follow (drives 2.5D parallax via --cam-x!)
+        const desiredCam = G.clampX(dog.x - G.viewW() * 0.5);
+        G.cam.x += (desiredCam - G.cam.x) * Math.min(1, dt * 7.5);
+        G.applyCam(0);
+
+        // Optional companion (Valera) follows Toyoka playfully!
+        if (companion && companion.el.isConnected) {
+          const gap = dog.x - companion.x;
+          if (Math.abs(gap) > 135) {
+            const cdir = Math.sign(gap);
+            companion.flip(cdir < 0);
+            companion.x += cdir * Math.min(265, Math.abs(gap) * 1.4) * dt;
+            companion.place(companion.x, G.GROUND);
+            companion.add('walking');
+          } else {
+            companion.rm('walking');
+          }
+        }
+
+        // Update nearest hotspot button & marker highlights
+        const near = nearestSpot();
+        markers.forEach((m, id) => m.classList.toggle('near', !!near && near.id === id));
+        if (near) {
+          useBtn.classList.remove('muted');
+          useLabel.textContent = near.label;
+        } else {
+          useBtn.classList.add('muted');
+          useLabel.textContent = 'Подойди ближе';
+        }
+      }
+
+      raf = requestAnimationFrame(tick);
+    }
+    raf = requestAnimationFrame(tick);
+  });
+}
+
+Object.assign(G, { eyes, glow, cctvClock, waitTap, speedLines, burst, emote, fadeOut, fadeIn, iris, timecard, CLOCK, manga, cloud, rope, carryIn, handIn, bigTitle, roam, LAYOUTS });
 })();

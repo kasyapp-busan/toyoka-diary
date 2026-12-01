@@ -75,12 +75,28 @@ function measure() {
   return cam;
 }
 function viewW() { measure(); return cam.fw / cam.k; } // visible world width
-function clampX(x) { return Math.max(0, Math.min(x, cam.sceneW - viewW())); }
+function clampX(x) {
+  const vw = viewW();
+  if (vw >= cam.sceneW) return (cam.sceneW - vw) / 2;
+  return Math.max(0, Math.min(x, cam.sceneW - vw));
+}
+function syncFrameBounds() {
+  const vh = view.clientHeight || 600;
+  if (cam.sceneW && cam.sceneW < 900) {
+    frame.style.maxWidth = Math.round(cam.sceneW * (vh / 600) * Math.max(1, cam.zoom)) + 'px';
+  } else {
+    frame.style.maxWidth = '';
+  }
+}
 function applyCam(dur = 0, ease = 'cubic-bezier(.45,0,.25,1)') {
+  syncFrameBounds();
   measure();
   const x = clampX(cam.x);
   world.style.transition = dur ? `transform ${dur}ms ${ease}` : 'none';
   world.style.transform = `translate(${-x * cam.k}px, 0) scale(${cam.k})`;
+  world.style.setProperty('--cam-x', Math.max(0, x).toFixed(1) + 'px');
+  world.style.setProperty('--cam-dur', dur ? `${dur}ms` : '0ms');
+  world.style.setProperty('--cam-ease', ease);
   world.style.width = cam.sceneW + 'px'; world.style.height = '600px';
 }
 async function camTo(x, dur = 900, ease) { cam.x = x; applyCam(dur, ease); if (dur) await sleep(dur); }
@@ -113,12 +129,54 @@ function toWorld(sx, sy) { // sx, sy relative to #view
   return { x: (sx - (fr.left - vr.left)) / cam.k + clampX(cam.x), y: (sy - (fr.top - vr.top) - worldTop) / cam.k };
 }
 
-/* ---------- scene ---------- */
+/* ---------- scene & living atmosphere ---------- */
 let actors = [];
+let currentSceneBg = '';
 const SKY = { 'home-outside': '#1a2744', dacha: '#8fbadb', home: '#f6ead3', car: '#efe4d2', apartment: '#e8c9a3' };
-const Z0 = 0.85; // default zoom: a bit wider view on a narrow phone
+const Z0 = 1.0; // crisp 1:1 landscape scale for iPad and Mac
+function makeParticles(cls, n, styleFn) {
+  const wrap = document.createElement('div');
+  wrap.className = 'atmo ' + cls;
+  let html = '';
+  for (let i = 0; i < n; i++) html += `<i style="${styleFn(i, n)}"></i>`;
+  wrap.innerHTML = html;
+  return wrap;
+}
+function refreshAtmosphere() {
+  fx.querySelectorAll('.atmo').forEach(n => n.remove());
+  const layerNames = new Set([...world.querySelectorAll('.layer')].map(el => el.dataset.name));
+  const isNight = layerNames.has('night') || tint.classList.contains('night');
+  if (currentSceneBg === 'dacha') {
+    // drifting mountain mist ribbons across the valley
+    fx.appendChild(makeParticles('atmo-mist', 3, i =>
+      `top:${14 + i * 11}%;left:${-20 + i * 35}%;width:${58 + i * 14}%;animation-duration:${28 + i * 9}s;animation-delay:${-i * 11}s;opacity:${isNight ? 0.16 : 0.32}`));
+    if (isNight) {
+      // soft warm fireflies / drifting campfire sparks at night
+      fx.appendChild(makeParticles('atmo-fireflies', 10, i =>
+        `left:${8 + ((i * 23) % 84)}%;top:${34 + ((i * 19) % 52)}%;animation-duration:${3.2 + (i % 4) * 1.1}s;animation-delay:${-(i * 0.7)}s`));
+    } else if (!layerNames.has('dacha-snow')) {
+      // gentle drifting sunlit pollen / mountain air motes
+      fx.appendChild(makeParticles('atmo-motes', 8, i =>
+        `left:${6 + ((i * 29) % 88)}%;top:${18 + ((i * 17) % 62)}%;animation-duration:${7 + (i % 4) * 2}s;animation-delay:${-(i * 1.3)}s`));
+    }
+    if (layerNames.has('dacha-autumn')) {
+      // drifting crimson & amber maple leaves
+      fx.appendChild(makeParticles('atmo-leaves', 9, i =>
+        `left:${5 + ((i * 17) % 90)}%;animation-duration:${6.5 + (i % 4) * 1.6}s;animation-delay:${-(i * 1.1)}s;--leaf:${i % 2 ? '#b5413a' : '#d9843b'}`));
+    }
+  } else if (currentSceneBg === 'home' || currentSceneBg === 'home-wallpaper') {
+    // warm indoor sunbeam dust motes
+    fx.appendChild(makeParticles('atmo-motes warm-motes', 7, i =>
+      `left:${16 + ((i * 21) % 66)}%;top:${18 + ((i * 15) % 58)}%;animation-duration:${8 + (i % 3) * 2.5}s;animation-delay:${-(i * 1.4)}s`));
+  } else if (currentSceneBg === 'apartment') {
+    // subtle rising ondol heat shimmer ribbons
+    fx.appendChild(makeParticles('atmo-heat', 5, i =>
+      `left:${12 + i * 19}%;animation-duration:${2.6 + (i % 3) * 0.6}s;animation-delay:${-(i * 0.6)}s`));
+  }
+}
 function scene({ bg, layers = [], width, sky, x = 0, zoom = Z0, tintName = '', cctv = false } = {}) {
   sky = sky || SKY[bg] || '#bfdcf0';
+  currentSceneBg = bg || '';
   world.innerHTML = ''; fx.innerHTML = ''; actors = [];
   cam.sceneW = width || artSize(bg)[0];
   cam.zoom = zoom; cam.x = x;
@@ -127,6 +185,7 @@ function scene({ bg, layers = [], width, sky, x = 0, zoom = Z0, tintName = '', c
   setTint(tintName);
   if (bg) addLayer(bg, 0);
   layers.forEach((l, i) => addLayer(l, 1 + i));
+  refreshAtmosphere();
   applyCam(0);
 }
 function addLayer(name, z = 1, { x = 0, w, id, opacity } = {}) {
@@ -139,16 +198,17 @@ function addLayer(name, z = 1, { x = 0, w, id, opacity } = {}) {
   const svg = d.firstElementChild; if (svg) svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
   if (id) d.id = id;
   world.appendChild(d);
+  if (name === 'dacha-autumn' || name === 'dacha-snow' || name === 'night') refreshAtmosphere();
   return d;
 }
-function removeLayer(name) { world.querySelectorAll(`.layer[data-name="${name}"]`).forEach(n => n.remove()); }
+function removeLayer(name) { world.querySelectorAll(`.layer[data-name="${name}"]`).forEach(n => n.remove()); if (name === 'dacha-autumn' || name === 'dacha-snow' || name === 'night') refreshAtmosphere(); }
 async function fadeLayer(name, on, dur = 1200, z = 3) {
   let d = world.querySelector(`.layer[data-name="${name}"]`);
   if (on && !d) { d = addLayer(name, z, { opacity: 0 }); await nextFrame(); }
   if (!d) return;
   d.style.transition = `opacity ${dur}ms`; d.style.opacity = on ? 1 : 0;
   await sleep(dur);
-  if (!on) d.remove();
+  if (!on) { d.remove(); refreshAtmosphere(); }
 }
 function setTint(name) { tint.className = name || ''; }
 
@@ -726,7 +786,7 @@ $('#diary-close').onclick = () => diary.close();
 /* ---------- public API ---------- */
 window.G = {
   AUTO, $, ART, GROUND, REDUCED, store, sleep, nextFrame, artSVG, artSize,
-  cam, camTo, camCenter, zoomTo, frameWidth, applyCam, viewW, toScreen,
+  cam, camTo, camCenter, zoomTo, frameWidth, applyCam, viewW, toScreen, toWorld, clampX, refreshAtmosphere,
   scene, addLayer, removeLayer, fadeLayer, setTint, actor, Actor,
   letter, rain, snowfall, flash, dust, sparkle, fxEl,
   say, olga, toyo, hush,

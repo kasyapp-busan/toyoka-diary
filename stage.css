@@ -50,7 +50,7 @@
 .enter-l { transform: translateX(-40%) rotate(-2deg); } .enter-r { transform: translateX(40%) rotate(2deg); }
 .enter-d { transform: translateY(-40%); } .enter-u { transform: translateY(40%); }
 .enter-zoom { transform: scale(.6); } .enter-slam { transform: scale(1.5); } .enter-fade { transform: none; }
-.m-inner { position: absolute; inset: 10px; }
+.m-inner { position: absolute; inset: 12px; width: min(calc(100% - 24px), 660px); margin: 0 auto; }
 .p-bg { position: absolute; inset: 0; }
 .p-bg svg { width: 100%; height: 100%; display: block; }
 .bg-tone { background: #fff; background-image: radial-gradient(#cdbfb0 1.3px, transparent 1.6px); background-size: 7px 7px; }
@@ -146,3 +146,85 @@
 .actor.silhouette .sprite { filter: brightness(0); }
 #frame.sepia #world { filter: sepia(.75) saturate(.8) contrast(.95); }
 #frame.sepia::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 70px rgba(80, 50, 20, .55); }
+
+/* ---------- half open-world free-roam HUD & markers ---------- */
+#roam-hud { position: absolute; inset: 0; z-index: 12; pointer-events: none; }
+.roam-topbar {
+  position: absolute; top: 14px; left: 16px; right: 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  pointer-events: none;
+}
+.roam-seasons {
+  display: inline-flex; padding: 4px; border-radius: 14px;
+  background: rgba(251, 243, 228, .92); border: 2px solid var(--paper-edge);
+  box-shadow: 0 4px 14px rgba(43, 33, 29, .16); pointer-events: auto;
+}
+.roam-seasons button {
+  border: 0; background: transparent; padding: 7px 14px; border-radius: 10px;
+  font: 800 14px/1 var(--ui); color: var(--ink-soft); cursor: pointer;
+  transition: background-color 160ms ease-out, color 160ms ease-out;
+}
+.roam-seasons button.active { background: var(--wine); color: #fff; }
+.roam-exit {
+  pointer-events: auto; border: 2px solid var(--paper-edge); border-radius: 12px;
+  background: rgba(251, 243, 228, .92); color: var(--wine);
+  padding: 8px 16px; font: 800 14px/1 var(--ui); cursor: pointer;
+  box-shadow: 0 3px 10px rgba(43, 33, 29, .14);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease-out;
+}
+.roam-exit:hover { transform: translateY(-1px); background: #fff; }
+.roam-bottom {
+  position: absolute; left: 18px; right: 18px; bottom: 16px;
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
+  pointer-events: none;
+}
+.roam-help {
+  background: rgba(251, 243, 228, .88); border: 1.5px solid var(--paper-edge);
+  border-radius: 12px; padding: 7px 13px; font: 700 13px/1.25 var(--ui);
+  color: var(--ink-soft); box-shadow: 0 3px 10px rgba(43, 33, 29, .12);
+  transition: opacity 320ms ease-out;
+}
+.roam-help.faded { opacity: .45; }
+.roam-actions { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.roam-btn {
+  border: 2px solid var(--paper-edge); border-radius: 14px;
+  background: rgba(251, 243, 228, .94); color: var(--ink);
+  padding: 10px 16px; font: 800 15px/1 var(--ui); cursor: pointer;
+  box-shadow: 0 3px 0 rgba(91, 64, 52, .22);
+  display: inline-flex; align-items: center; gap: 7px;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+}
+.roam-btn:hover { transform: translateY(-1px); background: #fff; }
+.roam-btn:active { transform: translateY(2px); }
+.roam-btn.primary {
+  background: var(--wine); color: #fff; border-color: #561623;
+  box-shadow: 0 3px 0 #561623;
+}
+.roam-btn.primary:hover { background: #8f2b40; }
+.roam-btn.muted { opacity: .52; }
+.roam-btn kbd {
+  display: inline-block; padding: 2px 6px; border-radius: 6px;
+  font: 800 12px/1 var(--ui); background: rgba(43, 33, 29, .09); color: inherit;
+}
+.roam-btn.primary kbd { background: rgba(255, 255, 255, .22); }
+.roam-marker {
+  position: absolute; z-index: 16; transform: translate(-50%, -100%);
+  padding: 6px 12px; border-radius: 12px; pointer-events: auto; cursor: pointer;
+  background: rgba(255, 252, 245, .94); border: 2px solid var(--ink-soft);
+  color: var(--ink); font: 800 14px/1.15 var(--ui); white-space: nowrap;
+  box-shadow: 0 3px 10px rgba(43, 33, 29, .18);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease-out, color 180ms ease-out, opacity 200ms ease-out;
+}
+.roam-marker.goal { background: var(--wine); color: #fff; border-color: #561623; }
+.roam-marker.near { transform: translate(-50%, -108%) scale(1.06); }
+.roam-marker.done { opacity: .45; }
+.roam-done-btn {
+  pointer-events: auto; border: 2px solid #561623; border-radius: 14px;
+  background: var(--wine); color: #fff; padding: 10px 18px;
+  font: 800 15px/1 var(--ui); cursor: pointer; box-shadow: 0 3px 0 #561623;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease-out;
+}
+.roam-done-btn:hover { background: #8f2b40; transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .roam-btn, .roam-marker, .roam-exit, .roam-done-btn { transition: none !important; }
+}

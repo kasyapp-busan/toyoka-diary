@@ -278,11 +278,33 @@ async function ch1() {
   await toyo(T('c1.free'));
   pen.fade(false, 800).then(() => pen.remove());
 
-  // moment 1: the stairs (Чимин walks to the top step first)
-  await camCenter(790, 1100);
+  // free roam the city townhouse as puppy Toyoka before climbing the stairs
   const chimin = actor('chimin-shocked', { x: 1060, y: 262, z: 5, flip: true });
   await chimin.move(930, { speed: 120 }); chimin.flip(true);
-  pup.say('?'); await sleep(500);
+  await G.roam({
+    dog: pup, puppy: true, bounds: [95, 680],
+    goalText: 'Осмотри новый дом или беги к лестнице (Чимин наверху!)',
+    hotspots: [
+      { id: 'sofa', x: 195, label: 'Понюхать диван', markerY: 400, onUse: async (p, ctx) => {
+        audio.sfx('dog-sniff'); p.say('?'); ctx.toast('Пахнет новыми людьми. Мягенько!'); await sleep(500);
+      } },
+      { id: 'plant', x: 565, label: 'Понюхать цветок', markerY: 365, onUse: async (p, ctx) => {
+        audio.sfx('dog-sniff'); p.pose(PUP + 'sit'); p.say('!?');
+        ctx.toast('Съела листик… ой, фу-у, зря я это!'); await sleep(650);
+      } },
+      { id: 'stairs', x: 645, label: 'К лестнице ▸', markerY: 385, goal: true, onUse: async p => {
+        p.say('!'); await sleep(200);
+      } },
+    ],
+    onBark: async (p, near, ctx) => {
+      chimin.hop(); chimin.say('!?', { ms: 1200 }); audio.sfx('cat-hiss', { vol: .35 });
+      ctx.toast('Чимин сверху в шоке!'); await sleep(420);
+    },
+  });
+
+  // moment 1: the stairs
+  await camCenter(790, 900);
+  pup.say('?'); await sleep(400);
   const steps = [[650, 520], [705, 472], [760, 424], [815, 376], [870, 328]];
   await walk(pup, 630, { speed: 180 });
   await gTap({ at: { x: 700, y: 440 }, times: steps.length, text: T('g.climb'), onTap: async i => {
@@ -458,10 +480,32 @@ async function ch3() {
   });
   audio.ambient('day');
   const d3 = actor(AD + 'walk', { x: 300, z: 9, scale: .9 }); setIdle(d3, adultIdle);
-  await d3.enter('left', 470, { speed: 140 }); d3.pose(AD + 'stand');
-  audio.sfx('dog-sniff'); d3.say('?'); await sleep(900);
+  await d3.enter('left', 430, { speed: 140 }); d3.pose(AD + 'stand');
+  audio.sfx('dog-sniff'); d3.say('?'); await sleep(500);
+  await G.roam({
+    dog: d3, bounds: [110, 1680],
+    platforms: [{ x1: 815, x2: 1005, y: 432, onLand: (d, ctx) => { d.say('zzz', { ms: 1600 }); ctx.toast('Ого… самый удобный камень в мире!'); } }],
+    goalText: 'Изучи первую дачу · найди и раскопай грядку с салатом',
+    hotspots: [
+      { id: 'tent', x: 300, label: 'Палатка', markerY: 400, onUse: async (d, ctx) => {
+        audio.sfx('dog-sniff'); d.say('?'); ctx.toast('В палатке сухо, но снаружи интереснее!'); await sleep(500);
+      } },
+      { id: 'rock', x: 910, label: 'Камень Акелы', markerY: 245, onUse: async (d, ctx) => {
+        await d.move(910, { y: 432, dur: 420, anim: '' }); d.pose(AD + 'lie'); d.say('zzz', { ms: 1800 });
+        ctx.toast('Зачем кровать, когда есть такой камушек!'); await sleep(700);
+        await d.move(910, { y: GROUND, dur: 350, anim: '' });
+      } },
+      { id: 'pond', x: 1630, label: 'Прудик', markerY: 410, onUse: async (d, ctx) => {
+        audio.sfx('dog-sniff'); d.hop(); d.say('!?');
+        ctx.toast('Мокро!! Не-не, я городской парень!'); await sleep(550);
+      } },
+      { id: 'lettuce', x: 520, label: 'Раскопать салат ▸', markerY: 390, action: 'dig', goal: true, onUse: async d => {
+        d.say('!'); await sleep(200);
+      } },
+    ],
+  });
   await toyo(T('c3.salad'));
-  await digFor(d3, 2600);
+  await digFor(d3, 2200);
   d3.pose(AD + 'eat'); audio.munch(); letter(T('c3.chew'), 520, 380, { size: 26 }); await sleep(900);
   await olgaQ('Тоёка спал в палатке из-за дождя и сожрал весь мой салат… всё перекопал', '27.08.2022');
   d3.pose(AD + 'walk'); camCenter(860, 1400); await d3.move(905, { y: 432, dur: 1500 });
@@ -554,9 +598,33 @@ async function ch4() {
   ] });
   car.fade(false, 600).then(() => car.remove());
   await fadeLayer('dacha-netting', true, 1400, 2);
+  await zoomTo(1.0, 900, 520);
+  const hens4 = [actor('hen-black', { x: 1520, z: 6 }), actor('hen-brown', { x: 1600, z: 6 })];
   audio.tune('run');
-  for (let i = 0; i < 2; i++) { await follow(d, 1200, { speed: 460 }); d.say('♥', { ms: 900 }); d.flip(true); await follow(d, 500, { speed: 460 }); d.say('♥', { ms: 900 }); d.flip(false); }
-  audio.tune(null); d.pose(AD + 'proud');
+  await G.roam({
+    dog: d, bounds: [110, 1680],
+    platforms: [{ x1: 815, x2: 1005, y: 432, onLand: (dog, ctx) => { dog.say('♥', { ms: 1600 }); ctx.toast('Видно всю гору — раздолье!'); } }],
+    goalText: 'Бегай на воле без привязи! Осмотри дачу и проверь сетку',
+    hotspots: [
+      { id: 'beds4', x: 430, label: 'Грядки', markerY: 400, action: 'dig', onUse: async (dog, ctx) => {
+        dog.pose(AD + 'dig'); audio.sfx('dog-dig', { vol: .7 }); dust(dog.x, dog.y - 10, 800);
+        ctx.toast('Копать можно где угодно!'); await sleep(750);
+      } },
+      { id: 'coop4', x: 1550, label: 'Курочки', markerY: 385, onUse: async (dog, ctx) => {
+        hens4.forEach(h => h.hop()); audio.sfx('hen-cluck', { vol: .6 }); dog.say('♥');
+        ctx.toast('Теперь живу с курочками и охраняю их!'); await sleep(600);
+      } },
+      { id: 'net4', x: 1220, label: 'Проверить сетку ▸', markerY: 370, goal: true, onUse: async (dog, ctx) => {
+        audio.sfx('dog-sniff'); dog.say('♥', { ms: 1200 });
+        ctx.toast('Ни одной дырочки… пока что.'); await sleep(500);
+      } },
+    ],
+    onBark: async (dog, near, ctx) => {
+      if (dog.x > 1300) { hens4.forEach(h => h.hop()); audio.sfx('hen-squawk', { vol: .5 }); ctx.toast('Куры в рассыпную!'); }
+      await sleep(360);
+    },
+  });
+  audio.tune(null); hens4.forEach(h => h.remove()); d.pose(AD + 'proud');
   await page(P['p-net']);
   await page(P['p-village']);
 
@@ -734,10 +802,26 @@ async function ch5() {
   await olgaQ('Летом я ему даю прямо такие замороженные кости, и он их с удовольствием как мороженку ест', '06.09.2024');
   await ic.close(); bones.remove(); d.pose(AD + 'stand');
 
+  // patrol the summer dacha before the Jindo challenger arrives at the gate
+  await G.roam({
+    dog: d, bounds: [160, 1660],
+    platforms: [{ x1: 815, x2: 1005, y: 432, onLand: (dog, ctx) => { dog.say('sparkle'); ctx.toast('Вожак стаи осматривает владения.'); } }],
+    goalText: 'Обойди участок и проверь ворота — там кто-то идёт!',
+    hotspots: [
+      { id: 'porch5', x: 1320, label: 'Веранда', markerY: 365, onUse: async (dog, ctx) => {
+        audio.sfx('dog-sniff'); dog.say('?'); ctx.toast('На веранде прохладненько.'); await sleep(450);
+      } },
+      { id: 'gate5', x: 250, label: 'Проверить ворота ▸', markerY: 370, goal: true, onUse: async dog => {
+        dog.flip(true); dog.say('!'); await sleep(200);
+      } },
+    ],
+  });
+
   // «challenger approaching»: the Jindo
-  await walk(d, cam.x + viewW() - 115, { speed: 200 }); d.flip(true);
+  await camCenter(540, 600);
+  await walk(d, Math.min(cam.x + viewW() - 140, 920), { speed: 240 }); d.flip(true);
   const jindo = actor('jindo', { x: cam.x - 160, z: 8 }); jindo.add('silhouette');
-  await jindo.move(cam.x + 60, { dur: 1400 });
+  await jindo.move(cam.x + 120, { dur: 1400 });
   d.flip(true); d.say('!'); audio.sfx('taiko');
   await G.manga({ layout: '3t', panels: [
     { bg: 'dark', items: [I('jindo', 50, 100, 86, { filter: 'brightness(0)' }), SFX('!!', 80, 6, 18, { cls: 'dark' }), CAP(T('c5.shadow'), 50, 4, { w: 80 })] },
@@ -839,13 +923,25 @@ async function ch6() {
   const v2 = actor('valera', { x: 600, z: 11, scale: .78 }); v2.add('wag');
   const cups = actor('cups', { x: 700, z: 10 }); await cups.dropIn(GROUND, { from: 200 });
   audio.tune('run');
-  for (let i = 0; i < 2; i++) {
-    d2.pose(AD + 'run'); v2.add('running');
-    await Promise.all([d2.move(820, { dur: 700, anim: 'running' }), v2.move(880, { dur: 700 })]);
-    letter(T('c6.horses'), 800, 330, { size: 30 });
-    await Promise.all([d2.move(450, { dur: 700, anim: 'running' }), v2.move(520, { dur: 700 })]);
-  }
-  audio.tune(null); v2.rm('running'); d2.pose(AD + 'stand');
+  await G.roam({
+    dog: d2, companion: v2, bounds: [120, 1680],
+    platforms: [{ x1: 815, x2: 1005, y: 432, onLand: (dog, ctx) => { v2.hop(); ctx.toast('Валера, смотри как я умею!'); } }],
+    goalText: 'Погоняйся с Валерой по даче и набеги на стаканчики!',
+    hotspots: [
+      { id: 'pond6', x: 1620, label: 'Прудик', markerY: 400, onUse: async (dog, ctx) => {
+        v2.hop(); audio.yip(); ctx.toast('Валера чуть не шлёпнулся в воду!'); await sleep(500);
+      } },
+      { id: 'cups6', x: 700, label: 'Раскидать стаканчики ▸', markerY: 410, goal: true, onUse: async dog => {
+        cups.add('shake'); audio.sfx('ui-pop'); letter(T('c6.horses'), 740, 320, { size: 32 });
+        v2.hop(); await sleep(650); cups.rm('shake');
+      } },
+    ],
+    onBark: async (dog, near, ctx) => {
+      v2.hop(); audio.yip(); letter('ТЯФ!', v2.x, v2.y - v2.h - 14, { size: 28 });
+      ctx.toast('Носятся, как кони!'); await sleep(380);
+    },
+  });
+  audio.tune(null); v2.rm('running'); v2.rm('walking'); d2.pose(AD + 'stand');
   letter('ВАЛЕРА-а-а… а-а… а…', 650, 160, { size: 28, rot: 0, ms: 3400 });
   await olgaQ('Тоёка сам стал щенком… они вместе носятся, как кони', '15.04.2025');
   await page(P['p-cups']);
@@ -930,12 +1026,43 @@ async function ch7() {
   d.pose(AD + 'proud'); d.say('sparkle');
   await page(P['p-tsar']);
 
-  // «как в ресторане»: chicken / memory / chicken / memory / chicken
+  // «как в ресторане»: first patrol the 2026 dacha, then dinner is served
   await cut({ date: '13 ноября 2025', place: T('tc.c7c') }, async () => {
-    scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-autumn'] }); await camCenter(1050, 0);
+    scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-autumn'] }); await camCenter(1150, 0);
   });
   audio.ambient('day');
-  const g = actor(AD + 'sit', { x: 1160, z: 9, flip: true }); setIdle(g, adultIdle);
+  const g = actor(AD + 'stand', { x: 1180, z: 9, flip: true }); setIdle(g, adultIdle);
+  const nos7 = actor('nosik', { x: 1110, z: 8 });
+  const duck7 = actor('duck-white', { x: 1585, z: 7, flip: true });
+  const hen7 = actor('hen-brown', { x: 1650, z: 7, flip: true });
+  await G.roam({
+    dog: g, bounds: [140, 1700],
+    platforms: [{ x1: 815, x2: 1005, y: 432, onLand: (dog, ctx) => { dog.say('sparkle'); ctx.toast('Единоличный царь горы!'); } }],
+    goalText: 'Обойди обновлённую дачу · когда готов — подойди к камню на ужин',
+    hotspots: [
+      { id: 'nos7', x: 1110, label: 'Носик', markerY: 395, onUse: async (dog, ctx) => {
+        audio.sfx('cat-meow', { vol: .6 }); nos7.hop(); nos7.say('♥');
+        ctx.toast('Это наш кот, не смей трогать. Поняла.'); await sleep(550);
+      } },
+      { id: 'dh7', x: 1255, label: 'Тёплая будка', markerY: 385, onUse: async (dog, ctx) => {
+        dog.say('♥'); ctx.toast('Тёплый кокосовый пол — я тут как король!'); await sleep(500);
+      } },
+      { id: 'coop7', x: 1605, label: 'Курятник и утка', markerY: 365, onUse: async (dog, ctx) => {
+        duck7.hop(); hen7.hop(); audio.sfx('duck-quack', { vol: .55 }); audio.sfx('hen-cluck', { vol: .5 });
+        ctx.toast('Раз… два… все куры и утка на месте!'); await sleep(600);
+      } },
+      { id: 'dinner7', x: 960, label: 'Дачный ужин ▸', markerY: 385, goal: true, onUse: async dog => {
+        dog.say('!'); await sleep(200);
+      } },
+    ],
+    onBark: async (dog, near, ctx) => {
+      if (dog.x > 1380) { duck7.hop(); hen7.hop(); audio.sfx('duck-quack', { vol: .6 }); ctx.toast('Утка возмущённо крякает!'); }
+      else if (Math.abs(dog.x - nos7.x) < 180) { nos7.say('💢'); audio.sfx('cat-hiss', { vol: .35 }); ctx.toast('Носик недовольно щурится.'); }
+      await sleep(360);
+    },
+  });
+  nos7.remove(); duck7.remove(); hen7.remove();
+  g.place(1160, GROUND); g.pose(AD + 'sit'); g.flip(true); await camCenter(1050, 500);
   const ch = await G.handIn('olga-hand', 950, GROUND - 30, { stay: true });
   const chick = actor('chicken-whole', { x: 960, z: 7 }); await chick.appear(300);
   await ch.move(cam.x - 220, { dur: 600, anim: '', face: false }); ch.remove();
@@ -1163,16 +1290,130 @@ async function playFrom(n, single = false) {
   if (G.AUTO || G.AUTO_DONE_HOOK) { document.title = 'AUTO-DONE'; $('#chapter-label').textContent = 'AUTO-DONE'; return; }
   location.reload();
 }
+/* ============ FREE ROAM DACHA SANDBOX ============ */
+async function playSandbox() {
+  if (playing) return; playing = true;
+  show('#screen-title', false); show('#screen-chapters', false);
+  $('#chapter-label').textContent = 'Свободная дача · 2026';
+  scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026'], zoom: 1.0 });
+  await camCenter(920, 0);
+  audio.ambient('day');
+
+  const dog = actor(AD + 'stand', { x: 960, z: 10 }); setIdle(dog, adultIdle);
+  const valera = actor('valera', { x: 810, z: 9, scale: .84 }); valera.add('wag');
+  const nosik = actor('nosik', { x: 1140, z: 8, flip: true });
+  const pushkin = actor('pushkin', { x: 350, z: 8 });
+  const duck = actor('duck-white', { x: 1470, y: GROUND - 6, z: 7, flip: true });
+  const hen1 = actor('hen-black', { x: 1545, y: GROUND - 16, z: 7, flip: true });
+  const hen2 = actor('hen-brown', { x: 1615, y: GROUND - 20, z: 7, flip: true });
+  let fire = null, eggsStolen = 0;
+
+  function applySeason(s) {
+    removeLayer('dacha-autumn'); removeLayer('dacha-snow'); removeLayer('night');
+    snowfall(false); rain(false);
+    if (fire) { fire.remove(); fire = null; }
+    if (s === 'summer') {
+      frameEl.style.backgroundColor = '#8fbadb'; setTint(''); audio.ambient('day');
+    } else if (s === 'autumn') {
+      addLayer('dacha-autumn', 3); frameEl.style.backgroundColor = '#8fbadb'; setTint(''); audio.ambient('wind');
+    } else if (s === 'winter') {
+      addLayer('dacha-snow', 4); snowfall(true); frameEl.style.backgroundColor = '#c8dceb'; setTint(''); audio.ambient('wind');
+    } else if (s === 'night') {
+      addLayer('night', 3); frameEl.style.backgroundColor = '#1a2744'; setTint('night');
+      fire = actor('campfire', { x: 1085, z: 6, scale: .8 }); audio.ambient('fire');
+    }
+    G.refreshAtmosphere && G.refreshAtmosphere();
+  }
+
+  await G.roam({
+    dog,
+    companion: valera,
+    bounds: [90, 1730],
+    sandbox: true,
+    initialSeason: 'summer',
+    onSeason: applySeason,
+    onExit: () => { audio.stopAll(); playing = false; buildMenu(); show('#screen-title'); },
+    platforms: [{
+      x1: 815, x2: 1005, y: 432,
+      onLand: (d, ctx) => {
+        d.say('sparkle');
+        ctx.toast('Акела на своём камне. Всё под контролем!');
+      },
+    }],
+    goalText: 'Свободная прогулка по даче · бегай, прыгай на камень, копай и навещай всех',
+    hotspots: [
+      { id: 'sb-gate', x: 155, label: 'Ворота', markerY: 360, onUse: async (d, ctx) => {
+        audio.sfx('fence-rattle', { vol: .45 }); d.say('?');
+        ctx.toast('Железная рабица… так просто уже не прогрызёшь!'); await sleep(550);
+      } },
+      { id: 'sb-pushkin', x: 350, label: 'Пушкин', markerY: 425, onUse: async (d, ctx) => {
+        pushkin.hop(); audio.yip(); d.say('?');
+        ctx.toast('Ты вообще кто? Курица, собака или мышь?'); await sleep(600);
+      } },
+      { id: 'sb-beds', x: 540, label: 'Грядки', markerY: 400, action: 'dig', onUse: async (d, ctx) => {
+        d.pose(AD + 'dig'); audio.sfx('dog-dig', { vol: .75 }); dust(d.x, d.y - 12, 900);
+        ctx.toast('Копаю Олин салат! Ну а шо он тут растёт.'); await sleep(800);
+      } },
+      { id: 'sb-boulder', x: 910, label: 'Камень Акелы', markerY: 245, onUse: async (d, ctx) => {
+        await d.move(910, { y: 432, dur: 400, anim: '' }); d.pose(AD + 'lie'); d.say('zzz', { ms: 2000 });
+        ctx.toast('Самый удобный камень в мире…'); await sleep(900);
+      } },
+      { id: 'sb-nosik', x: 1140, label: 'Носик', markerY: 395, onUse: async (d, ctx) => {
+        nosik.hop(); audio.sfx('cat-meow', { vol: .65 }); nosik.say('♥');
+        ctx.toast('Носик — наш кот. Трогать нельзя, дружить можно.'); await sleep(600);
+      } },
+      { id: 'sb-doghouse', x: 1255, label: 'Тёплая будка', markerY: 375, onUse: async (d, ctx) => {
+        d.pose(AD + 'proud'); d.say('sparkle');
+        ctx.toast('Кокосовый ковёр и тёплый пол — я тут как царь!'); await sleep(650);
+      } },
+      { id: 'sb-coop', x: 1515, label: 'Украсть яйцо (1%)', markerY: 340, onUse: async (d, ctx) => {
+        eggsStolen++;
+        d.pose(AD + 'heist'); audio.sfx('hen-cluck', { vol: .55 }); duck.hop(); hen1.hop(); hen2.hop();
+        letter(`ЯЙЦО #${eggsStolen}!`, d.x, d.y - 165, { size: 30 });
+        ctx.toast(`Операция «Яйцо» №${eggsStolen}. Законный один процент за охрану!`);
+        await sleep(950);
+      } },
+    ],
+    onBark: async (d, near, ctx) => {
+      valera.hop(); audio.yip();
+      if (d.x > 1380) {
+        duck.hop(); hen1.hop(); hen2.hop();
+        audio.sfx('duck-quack', { vol: .6 }); audio.sfx('hen-squawk', { vol: .45 });
+        ctx.toast('Куры и утка в рассыпную — проверка боеготовности!');
+      } else if (Math.abs(d.x - nosik.x) < 180) {
+        nosik.hop(); nosik.say('💢'); audio.sfx('cat-hiss', { vol: .4 });
+        ctx.toast('Носик недовольно фырчит!');
+      } else if (Math.abs(d.x - pushkin.x) < 180) {
+        pushkin.hop(); pushkin.say('!?');
+        ctx.toast('Пушкин подпрыгнул на месте!');
+      } else {
+        ctx.toast('Эхо по всем горам: ГАВ-а-а…');
+      }
+      await sleep(380);
+    },
+  });
+  audio.stopAll(); playing = false;
+}
+
 function buildMenu() {
   const s = store.get(), m = $('#menu'); m.innerHTML = '';
-  const btn = (t, fn, ghost) => { const b = document.createElement('button'); b.className = 'menu-btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = () => { audio.ensure(); audio.pop(); fn(); }; m.appendChild(b); };
+  const btn = (t, fn, cls = '', host = m) => {
+    const b = document.createElement('button');
+    b.className = 'menu-btn' + (cls ? ' ' + cls : '');
+    b.textContent = t;
+    b.onclick = () => { audio.ensure(); audio.pop(); fn(); };
+    host.appendChild(b);
+  };
   const next = (s.chapter == null ? -1 : s.chapter) + 1;
   if (s.chapter == null) btn('Открыть дневник', () => playFrom(0));
   else if (next < CHAPTERS.length) btn(`Дальше: ${CHAPTERS[next].title}`, () => playFrom(next));
   else btn('Листать дневник', () => diary.open(0));
+  btn('Свободная дача (гулять за Тоёку)', playSandbox, 'secondary');
   if (s.chapter != null) {
-    btn('Главы', openChapters, true);
-    if (next < CHAPTERS.length) btn('Листать дневник', () => diary.open(0), true);
+    const row = document.createElement('div'); row.className = 'menu-row'; m.appendChild(row);
+    btn('Главы', openChapters, 'ghost', row);
+    if (next < CHAPTERS.length) btn('Дневник', () => diary.open(0), 'ghost', row);
+    else btn('Сначала', () => playFrom(0), 'ghost', row);
   }
   $('.cover-dog').innerHTML = artSVG('toyoka-adult-sit');
 }
@@ -1281,6 +1522,7 @@ async function runDemo(name) {
 
 const q = new URLSearchParams(location.search);
 buildMenu();
-if (q.has('demo')) setTimeout(() => runDemo(q.get('demo')), 50);
+if (q.has('sandbox')) setTimeout(() => playSandbox(), 50);
+else if (q.has('demo')) setTimeout(() => runDemo(q.get('demo')), 50);
 else if (q.has('ch')) { const n = +q.get('ch'); setTimeout(() => playFrom(n, q.has('one')), 50); }
 })();
