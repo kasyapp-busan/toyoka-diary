@@ -199,7 +199,7 @@ async function jindoFlee(jindo, d) {
   ]);
   dusting = false; jindo.remove();
   await G.manga({ layout: 'splash', panels: [
-    { bg: 'lines', items: [I('jindo', 32, 92, 46, { flip: true, cls: 'slidein' }), SFX(T('c5.flee.sfx'), 36, 8, 15), F('toyo-smug', { x: 78, h: 52, y: 102 }), DOG(T('c5.flee'), 62, 60, { w: 64 })] },
+    { bg: 'lines', items: [I('jindo', 32, 92, 46, { flip: true, cls: 'slidein' }), SFX(T('c5.flee.sfx'), 36, 8, 15), F('toyo-smug', { x: 78, h: 52, y: 102 }), DOG(T('c5.flee'), 74, 10, { w: 44 })] },
   ] });
   d.flip(false); d.pose(AD + 'walk'); await d.move(cam.x + 200, { speed: 160 });
   d.pose(AD + 'proud'); d.say('sparkle');
@@ -232,7 +232,7 @@ async function prologue() {
   audio.tune('run'); dn.add('walking');
   dog.say('!'); await sleep(1500);
   await G.manga({ layout: '3t', panels: [
-    { bg: 'night', items: [I('dancers', 50, 100, 82, { cls: 'pulse' }), SFX('ТЫЦ-ТЫЦ', 28, 8, 15), SFX('♪♫', 82, 6, 13, { rot: 12 }), CAP(T('p0.cap1'), 50, 74, { w: 80 })] },
+    { bg: 'night', items: [I('dancers', 50, 100, 82, { cls: 'pulse' }), SFX('ТЫЦ-ТЫЦ', 26, 8, 15, { cls: 'dark' }), SFX('♪♫', 84, 6, 13, { rot: 12, cls: 'dark' }), CAP(T('p0.cap1'), 80, 62, { w: 50 })] },
     { bg: 'speed', items: [F('toyo-shocked'), SFX('?!', 78, 4, 22)] },
     { bg: 'pink', items: [F('toyo-embarrassed', { h: 92 }), DOG(T('p0.diary'), 50, 4, { w: 94 })] },
   ] });
@@ -254,8 +254,14 @@ async function ch1() {
   });
   audio.ambient('rain');
   audio.sfx('car-door'); await sleep(500);
-  const gelik = actor('gelik-back', { x: 330, z: 6 }); await gelik.appear(300);
-  await gelik.move(450, { speed: 90 }); gelik.add('shake'); gelik.say('♥', { ms: 2500, dy: -10 });
+  const olga1 = actor('olga-happy', { x: 255, z: 6, scale: .68 }); await olga1.appear(300);
+  const gelik = actor('gelik-happy', { x: 335, z: 7, scale: .72 }); await gelik.appear(300);
+  const dad1 = actor('songgeun', { x: 695, z: 6, scale: .70, flip: true }); await dad1.appear(300);
+  await Promise.all([
+    gelik.move(450, { speed: 90 }),
+    olga1.move(345, { speed: 80 }),
+  ]);
+  gelik.add('shake'); gelik.say('♥', { ms: 2500, dy: -10 }); olga1.say('♥', { ms: 1800, dy: -8 });
   const pup0 = actor(PUP + 'walk', { x: 360, z: 9 }); await pup0.appear(300);
   await walk(pup0, 530, { speed: 100, back: PUP + 'stand' }); setIdle(pup0, puppyIdle);
   await toyo(T('c1.rain1'));
@@ -263,7 +269,12 @@ async function ch1() {
   audio.sfx('door'); G.glow(635, 460, { r: 140 });
   pup0.say('?'); await sleep(700);
   await walk(pup0, 630, { speed: 90 });
-  await Promise.all([pup0.fade(false, 500), gelik.move(600, { speed: 90 }).then(() => gelik.fade(false, 400))]);
+  await Promise.all([
+    pup0.fade(false, 500),
+    gelik.move(600, { speed: 90 }).then(() => gelik.fade(false, 400)),
+    olga1.move(575, { speed: 90 }).then(() => olga1.fade(false, 400)),
+    dad1.fade(false, 500),
+  ]);
   rain(false);
   await G.iris(false, { x: 62, y: 72 });
   scene({ bg: 'home' }); await camCenter(420, 0);
@@ -279,14 +290,19 @@ async function ch1() {
   pen.fade(false, 800).then(() => pen.remove());
 
   // free roam the city townhouse as puppy Toyoka before climbing the stairs
+  const olgaHome = actor('olga-happy', { x: 335, z: 6, scale: .8 }); await olgaHome.appear(300);
   const chimin = actor('chimin-shocked', { x: 1060, y: 262, z: 5, flip: true });
   await chimin.move(930, { speed: 120 }); chimin.flip(true);
   await G.roam({
     dog: pup, puppy: true, bounds: [95, 680],
     goalText: 'Осмотри новый дом или беги к лестнице (Чимин наверху!)',
     hotspots: [
-      { id: 'sofa', x: 195, label: 'Понюхать диван', markerY: 400, onUse: async (p, ctx) => {
+      { id: 'sofa', x: 185, label: 'Понюхать диван', markerY: 400, onUse: async (p, ctx) => {
         audio.sfx('dog-sniff'); p.say('?'); ctx.toast('Пахнет новыми людьми. Мягенько!'); await sleep(500);
+      } },
+      { id: 'olga-ch1', x: 335, label: 'Оля', markerY: 265, onUse: async (p, ctx) => {
+        olgaHome.hop(); olgaHome.say('♥', { ms: 1600 }); audio.yip(); p.say('♥');
+        ctx.toast('Мама снимает меня на камеру — надо выглядеть прилично!'); await sleep(550);
       } },
       { id: 'plant', x: 565, label: 'Понюхать цветок', markerY: 365, onUse: async (p, ctx) => {
         audio.sfx('dog-sniff'); p.pose(PUP + 'sit'); p.say('!?');
@@ -301,6 +317,7 @@ async function ch1() {
       ctx.toast('Чимин сверху в шоке!'); await sleep(420);
     },
   });
+  olgaHome.fade(false, 400).then(() => olgaHome.remove());
 
   // moment 1: the stairs
   await camCenter(790, 900);
@@ -367,13 +384,13 @@ async function ch2() {
 
   // moment 2: three hours alone → «Подделка!»
   pup.pose(PUP + 'stand');
-  const legs = actor('olga-legs', { x: 260, z: 8 }); await legs.appear(300);
+  const legs = actor('olga-stand', { x: 260, z: 8, scale: .84 }); await legs.appear(300);
   await legs.move(-120, { dur: 1100 }); legs.remove(); audio.sfx('door');
   await toyo(T('c2.alone'));
   await walk(pup, 200, { speed: 140 }); pup.pose(PUP + 'sad');
   await G.timecard({ date: T('tc.3h'), place: T('tc.3h.place'), icon: G.CLOCK });
   audio.sfx('door');
-  const legs2 = actor('olga-legs', { x: -80, z: 8 }); await legs2.move(110, { dur: 1000 });
+  const legs2 = actor('olga-happy', { x: -80, z: 8, scale: .84 }); await legs2.move(125, { dur: 1000 });
   pup.pose(PUP + 'greet'); pup.add('wag'); pup.say('!');
   await gTap({ at: pup, times: 8, text: T('g.joy'), onTap: async () => { pup.hop(); audio.yip(); pup.say('♥', { ms: 900, dx: Math.random() * 40 - 20 }); } });
   pup.rm('wag');
@@ -431,9 +448,13 @@ async function ch3() {
   await cut({ date: 'апрель 2022', place: T('tc.c3a') }, async () => { scene({ bg: 'home-wallpaper' }); await camCenter(420, 0); });
   audio.ambient('room');
   const dog = actor(AD + 'stand', { x: 540, z: 9, scale: .9 }); setIdle(dog, adultIdle);
-  const legs = actor('olga-legs', { x: 300, z: 8 });
+  const legs = actor('olga-stand', { x: 305, z: 8, scale: .84 });
+  const dad3 = actor('songgeun', { x: 220, z: 7, scale: .84 });
   await toyo(T('c3.leave'));
-  await legs.move(-120, { dur: 1100 }); legs.remove(); audio.sfx('door'); await sleep(400); audio.sfx('car-door');
+  await Promise.all([
+    legs.move(-120, { dur: 1100 }).then(() => legs.remove()),
+    dad3.move(-180, { dur: 1150 }).then(() => dad3.remove()),
+  ]); audio.sfx('door'); await sleep(400); audio.sfx('car-door');
   dog.pose(AD + 'sad'); await sleep(900);
   await toyo(T('c3.alone'));
   dog.pose(AD + 'stand'); dog.say('sparkle'); await sleep(500);
@@ -449,7 +470,8 @@ async function ch3() {
   dog.flip(false); dog.say('sparkle');
   await sleep(600);
   audio.sfx('door');
-  const legs2 = actor('olga-legs', { x: -80, z: 8 }); await legs2.move(200, { dur: 1000 });
+  const legs2 = actor('olga-scold', { x: -80, z: 8, scale: .84 }); await legs2.move(210, { dur: 1000 });
+  legs2.say('💢', { ms: 2000 });
   dog.say('sweat', { ms: 2500 });
   await G.manga({ layout: '2v', panels: [
     { bg: 'tone', items: [I('wallpaper-torn', 30, 100, 92), QT('Обои… отомстил, козёл!', 'Оля · 11.04.2022', 66, 18, { w: 60 })] },
@@ -644,7 +666,7 @@ async function ch4() {
   await G.manga({ layout: '4', panels: [
     { bg: 'night', items: [F('raccoon-hiss'), SFX('ШШШ!', 74, 8, 14, { cls: 'dark' })] },
     { bg: 'burst', shake: true, sound: 'animal-scuffle', items: [I('fight-cloud', 50, 96, 90, { cls: 'shake' }), SFX('А-А-А!', 26, 6, 13), SFX('И-И-И!', 74, 70, 13)] },
-    { bg: 'night', items: [I('olga-legs', 50, 104, 100), QT('…на трясущихся ногах просто вышла и пошла их разнимать', 'Оля · 28.07.2023', 50, 4, { w: 92 })] },
+    { bg: 'night', items: [F('olga-scold-face', { x: 26, h: 86, y: 100 }), QT('…на трясущихся ногах просто вышла и пошла их разнимать', 'Оля · 28.07.2023', 66, 12, { w: 62 })] },
     { bg: 'sky', items: [I('raccoon', 70, 96, 50), F('toyo-smug', { x: 28, h: 80, y: 104 })] },
   ] });
   rac.flip(false); await rac.move(1900, { dur: 900, anim: 'running' }); rac.remove();
@@ -876,6 +898,8 @@ async function ch6() {
   audio.ambient('room');
   const pen = actor('playpen', { x: 420, z: 11 });
   const vp = actor('valera-puppy', { x: 416, y: GROUND - 40, z: 8 }); vp.add('wag');
+  const sof6 = actor('sofia', { x: 265, z: 7, scale: .84 });
+  const olga6 = actor('olga-happy', { x: 585, z: 7, scale: .84, flip: true });
   await olgaQ('Я сказала, что Тоёке не помешал бы друг на даче, потому что пёс он у нас очень общительный и постоянно убегает с участка… Да это же Валера!', '09.11.2024');
   await cut({ date: T('tc.c6b'), place: T('tc.c6b.place') }, async () => { scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-autumn'] }); await camCenter(560, 0); });
   audio.ambient('wind');
@@ -969,9 +993,9 @@ async function ch6() {
 
   // the return: creep forward, always facing her
   night(false, ''); r.remove(); clasp.remove();
-  const hand = G.actor('olga-hand', { x: 640, y: GROUND - 60, z: 12, flip: true });
+  const olgaRet = actor('olga-scold', { x: 705, z: 8, scale: .84, flip: true });
   const meat = actor('meat', { x: 600, y: GROUND - 82, z: 13 });
-  await hand.appear(500); await meat.appear(300);
+  await olgaRet.appear(450); await meat.appear(300);
   e.place(cam.x - 140, GROUND); e.flip(false); e.pose(AD + 'sneak'); e.el.style.opacity = 1;
   await e.move(cam.x + 90, { dur: 1300, face: false }); e.say('sweat', { ms: 2000 });
   await olgaQ('Здравствуйте. Ты где был? Шлялся сутки.', '12.05.2025');
@@ -981,6 +1005,7 @@ async function ch6() {
     if (i === 1) e.say('?', { ms: 1200 });
   } });
   e.pose(AD + 'eat'); meat.remove(); audio.munch(); letter('ням', e.x + 40, 360, { size: 28 });
+  olgaRet.pose('olga-happy'); olgaRet.say('♥', { ms: 1800 });
   await olgaQ('Иди сюда, Тоёка. Иди мяско дам… Пришёл, молодец.', '12.05.2025');
   await page(P['p-shlyalsya']);
   audio.stopAll(); chapterDone(6);
@@ -1003,8 +1028,8 @@ async function ch7() {
     { bg: 'tone', items: [F('toyo-confused', { x: 30, h: 96 }), DOG(T('c7.nose'), 68, 10, { w: 58 })] },
   ] });
   await G.manga({ layout: '2v', panels: [
-    { bg: 'cream', items: [I('hand-point', 36, 70, 50), QT('Это наш кот, не смей трогать', 'Оля · 13.11.2025', 66, 8, { w: 60 })] },
-    { bg: 'speed', items: [F('toyo-salute'), DOG(T('c7.salute'), 50, 4, { w: 70 })] },
+    { bg: 'cream', items: [F('olga-scold-face', { x: 26, h: 92, y: 100 }), QT('Это наш кот, не смей трогать', 'Оля · 13.11.2025', 66, 8, { w: 60 })] },
+    { bg: 'speed', items: [F('toyo-salute', { x: 64 }), DOG(T('c7.salute'), 26, 14, { w: 44 })] },
   ] });
   await page(P['p-nosik']);
 
@@ -1012,9 +1037,9 @@ async function ch7() {
   await G.timecard({ date: 'октябрь 2025', place: T('tc.c7b') });
   await G.manga({ layout: '4v', panels: [
     { bg: 'sky', sound: 'car-door', items: [I('car-side', 60, 100, 92, { cls: 'slidein' }), F('valera-happy', { x: 22, h: 80, y: 96 })] },
-    { bg: 'tone', items: [F('toyo-sad', { x: 30, h: 120, y: 118 }), DOG(T('c7.gone'), 68, 14, { w: 58 })] },
+    { bg: 'tone', items: [F('toyo-sad', { x: 24, h: 104, y: 106 }), DOG(T('c7.gone'), 76, 12, { w: 42 })] },
     { bg: 'cream', items: [I('doghouse-heated', 50, 100, 86), SFX('~', 80, 20, 14)] },
-    { bg: 'white', items: [QT('Мишу мы, наверное, больше не привезём сюда на участок… В общем, Миша у нас будет жить дома.', 'Оля · 29.10.2025', 50, 10, { w: 92 })] },
+    { bg: 'white', items: [F('olga-face', { x: 20, h: 84, y: 102 }), QT('Мишу мы, наверное, больше не привезём сюда на участок… В общем, Миша у нас будет жить дома.', 'Оля · 29.10.2025', 64, 10, { w: 68 })] },
   ] });
   const dh = actor('doghouse-heated', { x: 1250, z: 6 });
   d.place(1150, GROUND); d.pose(AD + 'sad'); d.flip(false); await camCenter(1200, 600);
@@ -1122,11 +1147,10 @@ async function ch7() {
   });
   audio.ambient('wind');
   const s = actor(AD + 'sit', { x: 1180, z: 9 }); setIdle(s, adultIdle);
-  const ph = await G.handIn('hand-point', 1000, GROUND - 120, { stay: true });
+  const olga7 = actor('olga-scold', { x: 960, z: 8, scale: .84 }); await olga7.appear(400);
   await olgaQ('Э, рыжий жиртрест!', '20.01.2026');
   s.say('💢');
   await toyo(T('c7.notasleep'));
-  await ph.move(cam.x - 220, { dur: 600, anim: '', face: false }); ph.remove();
   const led = actor('ledger', { x: 1150, y: 470, z: 12, scale: 1.5 }); await led.appear(400);
   for (let i = 1; i <= 18; i++) { letter(String(i), 1080 + (i % 6) * 24, 300 - Math.floor(i / 6) * 26, { size: 20, ms: 900 }); audio.blip(); await sleep(90); }
   letter('+ 🦆', 1150, 210, { size: 30 }); await sleep(600);
@@ -1143,6 +1167,7 @@ async function ch7() {
   wc.pose('wild-cat'); wc.flip(false); const hen2 = actor('hen-black', { x: 1350, z: 8 }); hen2.hop();
   await wc.move(1900, { dur: 700, anim: 'running' }); wc.remove();
   frameEl.classList.remove('sepia');
+  olga7.pose('olga-happy'); olga7.say('♥', { ms: 2000 });
   await olgaQ('Собака спасла. Ой, я не могу, я сейчас расплачусь, друзья. И моя Таёшечка спасла курицу!', '20.01.2026');
   s.pose(AD + 'proud');
   await page(P['p-hen']);
@@ -1165,7 +1190,9 @@ async function ch7() {
   G.cctvClock('');
   await swap(async () => { scene({ bg: 'dacha', layers: ['dacha-metal', 'dacha-2026', 'dacha-snow'] }); await camCenter(1150, 0); });
   audio.ambient('wind');
-  const hero = actor(AD + 'sit', { x: 1100, z: 9 }); setIdle(hero, adultIdle);
+  const hero = actor(AD + 'sit', { x: 1120, z: 9 }); setIdle(hero, adultIdle);
+  const olgaHero = actor('olga-happy', { x: 945, z: 8, scale: .84 }); await olgaHero.appear(400);
+  olgaHero.say('♥', { ms: 2000 });
   await olgaQ('Где герой нашего времени? Где моя героическая сиба?', '03.02.2026');
   const plate = await G.handIn('hand-plate', 1060, GROUND - 40, { stay: true }); audio.sfx('chime');
   await olgaQ('Купила манты, чтобы приехать сразу Тоёку угостить… Заслужил, моя радость!', '03.02.2026');
@@ -1182,6 +1209,7 @@ async function ch7() {
   const dh2 = actor('doghouse-heated', { x: 1250, z: 6 });
   const peek = actor(AD + 'peek', { x: 1246, y: 500, z: 7, scale: .75 }); peek.el.style.opacity = 1;
   const box = actor('nosik-box', { x: 1040, z: 8 }); box.say('💢', { ms: 2500 });
+  const olgaDict = actor('olga-scold', { x: 895, z: 8, scale: .82 }); await olgaDict.appear(350);
   await olgaQ('Тоёка, ты что, рыжий диктатор? Ты Ким Чен Ын? Ты зачем кота выгнал-то?', '03.02.2026');
   await G.manga({ layout: '2v', panels: [
     { bg: 'tone', items: [F('nosik-offended', { x: 32 }), TXT(T('c7.cat'), 'speech', 70, 10, { w: 56 })] },
@@ -1221,14 +1249,16 @@ async function epilogue() {
   });
   audio.ambient('day');
   const t = actor(AD + 'sit', { x: 760, z: 9 }); setIdle(t, adultIdle);
-  const push = actor('pushkin', { x: 980, z: 11, flip: true });
-  await G.carryIn(push, { x: 980, y: GROUND });
+  const sofEp = actor('sofia', { x: 1075, z: 9, scale: .84, flip: true }); await sofEp.appear(350);
+  const olgaEp = actor('olga-happy', { x: 1180, z: 8, scale: .84, flip: true }); await olgaEp.appear(350);
+  const push = actor('pushkin', { x: 1030, z: 11, flip: true }); await push.appear(350);
+  await push.move(965, { speed: 120 }); push.hop(); audio.yip();
   push.add('wag'); t.add('tilt');
   const c = G.cloud(t, { kind: 'thought', items: [I('hen-brown', 18, 92, 46), SFX('?', 34, 20, 14), I('valera-puppy', 50, 92, 40), SFX('?', 66, 20, 14), TXT('🐭', 'sfx', 82, 40, { size: 18, rot: 0 }), SFX('?', 94, 20, 14)] });
   await olgaQ('Ты вообще что? Курица, собака, мышь. Ты что вообще такое?', '18.11.2026');
   await c.close(); t.rm('tilt');
   await camCenter(300, 1100);
-  push.remove();
+  push.remove(); sofEp.remove(); olgaEp.remove();
   const gate = actor('gate-closed', { x: 150, z: 8 });
   t.place(560, GROUND); t.pose(AD + 'walk'); t.flip(true); await t.move(260, { speed: 160 });
   t.say('!'); audio.sfx('fence-rattle');
@@ -1302,10 +1332,14 @@ async function playSandbox() {
   const dog = actor(AD + 'stand', { x: 960, z: 10 }); setIdle(dog, adultIdle);
   const valera = actor('valera', { x: 810, z: 9, scale: .84 }); valera.add('wag');
   const nosik = actor('nosik', { x: 1140, z: 8, flip: true });
-  const pushkin = actor('pushkin', { x: 350, z: 8 });
-  const duck = actor('duck-white', { x: 1470, y: GROUND - 6, z: 7, flip: true });
-  const hen1 = actor('hen-black', { x: 1545, y: GROUND - 16, z: 7, flip: true });
-  const hen2 = actor('hen-brown', { x: 1615, y: GROUND - 20, z: 7, flip: true });
+  const pushkin = actor('pushkin', { x: 325, z: 8 });
+  const sofiaSb = actor('sofia', { x: 405, z: 7, scale: .78, flip: true });
+  const gelikSb = actor('gelik-happy', { x: 690, z: 7, scale: .80 });
+  const olgaSb = actor('olga-happy', { x: 1355, y: GROUND - 12, z: 7, scale: .78, flip: true });
+  const dadSb = actor('songgeun', { x: 1420, y: GROUND - 12, z: 7, scale: .80, flip: true });
+  const duck = actor('duck-white', { x: 1510, y: GROUND - 6, z: 7, flip: true });
+  const hen1 = actor('hen-black', { x: 1575, y: GROUND - 16, z: 7, flip: true });
+  const hen2 = actor('hen-brown', { x: 1635, y: GROUND - 20, z: 7, flip: true });
   let fire = null, eggsStolen = 0;
 
   function applySeason(s) {
@@ -1346,13 +1380,18 @@ async function playSandbox() {
         audio.sfx('fence-rattle', { vol: .45 }); d.say('?');
         ctx.toast('Железная рабица… так просто уже не прогрызёшь!'); await sleep(550);
       } },
-      { id: 'sb-pushkin', x: 350, label: 'Пушкин', markerY: 425, onUse: async (d, ctx) => {
-        pushkin.hop(); audio.yip(); d.say('?');
-        ctx.toast('Ты вообще кто? Курица, собака или мышь?'); await sleep(600);
+      { id: 'sb-pushkin', x: 355, label: 'София и Пушкин', markerY: 280, onUse: async (d, ctx) => {
+        pushkin.hop(); sofiaSb.hop(); sofiaSb.say('♥', { ms: 1600 }); audio.yip(); d.say('?');
+        ctx.toast('София привезла Пушкина — кто он вообще, курица или собака?'); await sleep(650);
       } },
-      { id: 'sb-beds', x: 540, label: 'Грядки', markerY: 400, action: 'dig', onUse: async (d, ctx) => {
+      { id: 'sb-beds', x: 545, label: 'Грядки', markerY: 400, action: 'dig', onUse: async (d, ctx) => {
         d.pose(AD + 'dig'); audio.sfx('dog-dig', { vol: .75 }); dust(d.x, d.y - 12, 900);
+        olgaSb.pose('olga-scold'); setTimeout(() => olgaSb.pose('olga-happy'), 1800);
         ctx.toast('Копаю Олин салат! Ну а шо он тут растёт.'); await sleep(800);
+      } },
+      { id: 'sb-gelik', x: 690, label: 'Гелик', markerY: 315, onUse: async (d, ctx) => {
+        gelikSb.hop(); gelikSb.say('♥', { ms: 1800 }); audio.chime(); d.say('♥');
+        ctx.toast('Гелик обнимает Тоёку — прямо как в первый вечер под дождём!'); await sleep(650);
       } },
       { id: 'sb-boulder', x: 910, label: 'Камень Акелы', markerY: 245, onUse: async (d, ctx) => {
         await d.move(910, { y: 432, dur: 400, anim: '' }); d.pose(AD + 'lie'); d.say('zzz', { ms: 2000 });
@@ -1366,7 +1405,12 @@ async function playSandbox() {
         d.pose(AD + 'proud'); d.say('sparkle');
         ctx.toast('Кокосовый ковёр и тёплый пол — я тут как царь!'); await sleep(650);
       } },
-      { id: 'sb-coop', x: 1515, label: 'Украсть яйцо (1%)', markerY: 340, onUse: async (d, ctx) => {
+      { id: 'sb-family', x: 1385, label: 'Оля и Сонгын', markerY: 255, onUse: async (d, ctx) => {
+        olgaSb.hop(); dadSb.hop(); olgaSb.say('♥', { ms: 1800 }); dadSb.say('♥', { ms: 1800 });
+        audio.chime(); d.pose(AD + 'proud'); d.say('sparkle');
+        ctx.toast('Оля с Сонгыном смеются на веранде: «Булка на ножках!»'); await sleep(700);
+      } },
+      { id: 'sb-coop', x: 1555, label: 'Украсть яйцо (1%)', markerY: 340, onUse: async (d, ctx) => {
         eggsStolen++;
         d.pose(AD + 'heist'); audio.sfx('hen-cluck', { vol: .55 }); duck.hop(); hen1.hop(); hen2.hop();
         letter(`ЯЙЦО #${eggsStolen}!`, d.x, d.y - 165, { size: 30 });
@@ -1380,6 +1424,9 @@ async function playSandbox() {
         duck.hop(); hen1.hop(); hen2.hop();
         audio.sfx('duck-quack', { vol: .6 }); audio.sfx('hen-squawk', { vol: .45 });
         ctx.toast('Куры и утка в рассыпную — проверка боеготовности!');
+      } else if (Math.abs(d.x - 1385) < 160) {
+        olgaSb.hop(); dadSb.hop(); olgaSb.say('♥'); dadSb.say('♥');
+        ctx.toast('Оля и Сонгын смеются: «Ох и голос у тебя, Тоёка!»');
       } else if (Math.abs(d.x - nosik.x) < 180) {
         nosik.hop(); nosik.say('💢'); audio.sfx('cat-hiss', { vol: .4 });
         ctx.toast('Носик недовольно фырчит!');
@@ -1441,7 +1488,7 @@ const DEMO = {
     const dn = actor('dancers', { x: 1050, z: 7, scale: .55 }); await dn.enter('left', 1050, { speed: 160 }); dn.add('walking'); dog.say('!');
     await sleep(800);
     await G.manga({ layout: '3t', panels: [
-      { bg: 'night', items: [I('dancers', 50, 100, 82, { cls: 'pulse' }), SFX('ТЫЦ-ТЫЦ', 28, 8, 15), SFX('♪♫', 82, 6, 13, { rot: 12 }), CAP(T('p0.cap1'), 50, 74, { w: 80 })] },
+      { bg: 'night', items: [I('dancers', 50, 100, 82, { cls: 'pulse' }), SFX('ТЫЦ-ТЫЦ', 26, 8, 15, { cls: 'dark' }), SFX('♪♫', 84, 6, 13, { rot: 12, cls: 'dark' }), CAP(T('p0.cap1'), 80, 62, { w: 50 })] },
       { bg: 'speed', items: [F('toyo-shocked'), SFX('?!', 78, 4, 22)] },
       { bg: 'pink', items: [F('toyo-embarrassed', { h: 92 }), DOG(T('p0.diary'), 50, 4, { w: 94 })] },
     ] });

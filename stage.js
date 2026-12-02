@@ -6,6 +6,11 @@ const G = window.G;
 const { $, artSVG, artSize, toScreen, audio, sleep, nextFrame, AUTO } = G;
 const view = $('#view'), frame = $('#frame'), world = $('#world'), app = $('#app');
 const autoWait = ms => new Promise(r => setTimeout(r, ms));
+// touch devices (iPad) get the hold-to-walk pad and no keycap hints; Macs get keyboard hints
+const IS_TOUCH = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+app.classList.toggle('touch', IS_TOUCH);
+// the title cover sits on the dacha itself, softly out of focus
+{ const tb = $('.title-bg'); if (tb) { tb.innerHTML = artSVG('dacha'); const sv = tb.querySelector('svg'); if (sv) sv.setAttribute('preserveAspectRatio', 'xMidYMax slice'); } }
 
 /* ---------- generic tap wait (anywhere), with optional prompt pill ---------- */
 function waitTap({ prompt = 'нажми ▸', host = app, ms = 0, where = 'bottom' } = {}) {
@@ -141,8 +146,11 @@ function itemEl(it) {
     const kind = it.kind || 'caption';
     d.className = 'm-text m-' + kind + ' ' + (it.cls || '');
     d.style.left = (it.x ?? 50) + '%'; d.style.top = (it.y ?? 10) + '%';
-    if (it.w) d.style.width = it.w + '%';
-    if (it.size) d.style.fontSize = it.size + 'cqw';
+    // widths are % of the panel, but never wider than the same share of a ~5:4 panel of this height,
+    // so wide landscape panels keep bubbles compact beside the art instead of stretching across faces
+    if (it.w) d.style.width = `min(${it.w}%, ${(it.w * 1.25).toFixed(1)}cqh)`;
+    else d.style.maxWidth = kind === 'sfx' || kind === 'title' || kind === 'tally' ? '' : 'min(92%, 115cqh)';
+    if (it.size) d.style.fontSize = `clamp(${Math.round(it.size * 1.15)}px, ${it.size}cqmin, ${Math.round(it.size * 4.2)}px)`;
     d.style.setProperty('--rot', (it.rot ?? (kind === 'sfx' ? -8 : 0)) + 'deg');
     if (it.color) d.style.color = it.color;
     if (kind === 'quote') {
@@ -158,18 +166,38 @@ function itemEl(it) {
 function fillBox(box, items = []) { items.forEach(it => box.appendChild(itemEl(it))); }
 
 /* ---------- manga page ---------- */
+/* landscape comic-page layouts (iPad / Mac): the page is ~3:2, so tall stacks of thin strips become grids */
+const GX = 1.6, GY = 2.2; // gutters in % of page width / height
+const half = (100 - GX) / 2, halfY = (100 - GY) / 2;
 const LAYOUTS = {
   splash: [[0, 0, 100, 100]],
-  '2v': [[0, 0, 100, 49], [0, 51, 100, 49]],
-  '2h': [[0, 0, 49, 100], [51, 0, 49, 100]],
-  '3v': [[0, 0, 100, 32], [0, 34, 100, 32], [0, 68, 100, 32]],
-  '3t': [[0, 0, 100, 47], [0, 49, 49, 51], [51, 49, 49, 51]],
-  '3b': [[0, 0, 49, 51], [51, 0, 49, 51], [0, 53, 100, 47]],
-  '4': [[0, 0, 49, 49], [51, 0, 49, 49], [0, 51, 49, 49], [51, 51, 49, 49]],
-  '4z': [[0, 0, 60, 40], [62, 0, 38, 40], [0, 42, 38, 58], [40, 42, 60, 58]],
-  '4v': [[0, 0, 100, 24], [0, 25.3, 100, 24], [0, 50.6, 100, 24], [0, 75.9, 100, 24.1]],
+  '2v': [[0, 0, 100, halfY], [0, 100 - halfY, 100, halfY]],
+  '2h': [[0, 0, half, 100], [100 - half, 0, half, 100]],
+  '3v': [[0, 0, 100, halfY], [0, 100 - halfY, half, halfY], [100 - half, 100 - halfY, half, halfY]],
+  '3t': [[0, 0, 100, 48], [0, 48 + GY, half, 52 - GY], [100 - half, 48 + GY, half, 52 - GY]],
+  '3b': [[0, 0, half, 52 - GY], [100 - half, 0, half, 52 - GY], [0, 52, 100, 48]],
+  '4': [[0, 0, half, halfY], [100 - half, 0, half, halfY], [0, 100 - halfY, half, halfY], [100 - half, 100 - halfY, half, halfY]],
+  '4z': [[0, 0, 60, halfY], [60 + GX, 0, 40 - GX, halfY], [0, 100 - halfY, 40 - GX, halfY], [40, 100 - halfY, 60, halfY]],
+  '4v': [[0, 0, half, halfY], [100 - half, 0, half, halfY], [0, 100 - halfY, half, halfY], [100 - half, 100 - halfY, half, halfY]],
   vs: [[0, 0, 100, 100, 'polygon(0 0, 100% 0, 100% 38%, 0 62%)'], [0, 0, 100, 100, 'polygon(0 66%, 100% 42%, 100% 100%, 0 100%)']],
 };
+/* safety net: lettering must never leave its panel. Nudge a box back inside, then shrink it until it fits.
+   Uses layout boxes (offset*), so enter/pop animations and rotation don't skew the measurement. */
+function fitText(panel) {
+  const W = panel.clientWidth, H = panel.clientHeight, pad = Math.max(6, Math.min(W, H) * .03);
+  panel.querySelectorAll('.m-text').forEach(el => {
+    for (let n = 0; n < 14; n++) {
+      const w = el.offsetWidth, h = el.offsetHeight, cx = el.offsetLeft, top = el.offsetTop; // left is the centre (translate -50%)
+      let moved = false;
+      if (top + h > H - pad && top > pad) { el.style.top = Math.max(pad, H - pad - h) + 'px'; moved = true; }
+      if (cx - w / 2 < pad) { el.style.left = (pad + w / 2) + 'px'; moved = true; }
+      else if (cx + w / 2 > W - pad) { el.style.left = (W - pad - w / 2) + 'px'; moved = true; }
+      const fits = el.offsetTop + el.offsetHeight <= H - pad + 1 && el.offsetTop >= 0 && el.offsetWidth <= W - pad * 2 + 1;
+      if (fits) break;
+      if (!moved || n > 2) { const fs = parseFloat(getComputedStyle(el).fontSize); el.style.fontSize = (fs * .92).toFixed(1) + 'px'; }
+    }
+  });
+}
 const BGS = {
   white: () => '', speed: o => speedLines(o), speedDark: () => speedLines({ color: '#fff', bg: '#1f1a2e' }),
   lines: o => hLines(o), burst: () => burst(), tone: () => '', sepia: () => '', dark: () => '', night: () => '', pink: () => '', sky: () => '', cream: () => '',
@@ -193,6 +221,7 @@ async function manga({ layout = '3t', panels = [], sound = 'whoosh', bg = 'paper
     if (bgsvg) el.insertAdjacentHTML('beforeend', `<div class="p-bg">${bgsvg}</div>`);
     fillBox(el, p.items);
     inner.appendChild(el);
+    fitText(el); if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(() => fitText(el));
     await nextFrame(); el.classList.add('in');
     const s = p.sound || (i === 0 ? sound : 'whoosh');
     if (s && audio.sfx) audio.sfx(s);
@@ -209,8 +238,9 @@ function cloud(a, { kind = 'thought', items = [], w = 82, h = 40, top = 6, side 
   const host = document.createElement('div');
   host.className = 'cloud-host ' + kind;
   const vr = view.getBoundingClientRect();
-  const W = Math.min(vr.width * w / 100, 560), H = Math.min(vr.height * h / 100, 260);
-  const left = (vr.width - W) / 2, topPx = vr.height * top / 100;
+  const W = Math.min(vr.width * w / 100, 620), H = Math.min(vr.height * h / 100, 290);
+  const topBar = parseFloat(getComputedStyle(app).getPropertyValue('--top-h')) || 60;
+  const left = (vr.width - W) / 2, topPx = Math.max(vr.height * top / 100, topBar + 8);
   host.style.left = left + 'px'; host.style.top = topPx + 'px'; host.style.width = W + 'px'; host.style.height = H + 'px';
   const d = cloudPath(W, H);
   host.innerHTML = `<svg class="cloud-shape" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><path d="${d}"/></svg><div class="cloud-box"></div>`;
@@ -335,7 +365,11 @@ function cctvClock(text) {
   if (!c) { c = document.createElement('div'); c.className = 'cctv-clock'; frame.appendChild(c); }
   c.textContent = text || ''; c.hidden = !text; return c;
 }
-/* ---------- half open-world free-roam mode (Mac keyboard + trackpad + iPad touch) ---------- */
+/* ---------- half open-world free-roam mode ----------
+   Walking only happens while something is held: a ◀ ▶ pad button (iPad), a finger/mouse pressed on the scene
+   (Toyoka walks toward it and stops the instant it lifts), or ← → / A D (Mac). Tapping a hotspot marker is the
+   one exception: she walks over to it and interacts. Shift sprints, Space/W/↑ jumps, E uses, B barks, F digs. */
+const ARROW = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d < 0 ? 'M15.5 4.5L7 12l8.5 7.5z' : 'M8.5 4.5L17 12l-8.5 7.5z'}" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
 function roam({
   dog,
   puppy = false,
@@ -364,7 +398,7 @@ function roam({
       const goal = hotspots.find(h => h.goal) || hotspots[0];
       if (goal) {
         await dog.move(goal.x, { speed: 340, anim: 'running' });
-        if (goal.onUse) await goal.onUse(dog, { finish: () => {}, toast: () => {}, done: new Set() });
+        if (goal.onUse) await goal.onUse(dog, { finish: () => {}, toast: () => {}, done: new Set(), refreshMarkers: () => {}, setGoalText: () => {} });
       }
       G.label && G.label('');
       return goal ? goal.id : null;
@@ -373,44 +407,52 @@ function roam({
 
   return new Promise(resolve => {
     let active = true, busy = false, moved = false;
-    let targetX = null, pointerDown = false;
+    let targetX = null, pendingSpot = null; // only set by tapping a marker
+    let padDir = 0, holdX = null, holdId = null; // held inputs
     let holdTime = 0, onPlatform = null, jumping = false, jumpT = 0, jumpFromY = dog.y, jumpToY = dog.y;
-    let compPose = companion ? companion.name : '';
     let lastTs = performance.now(), raf = 0, toastTm = null;
     const keys = new Set();
     const done = new Set();
     const markers = new Map();
 
     G.hush && G.hush();
-    G.label && G.label(goalText);
+    G.label && G.label('');
+    app.classList.add('roaming');
 
-    // Build roam HUD
+    const SEASONS = [['summer', '☀️', 'Лето'], ['autumn', '🍁', 'Осень'], ['winter', '❄️', 'Зима'], ['night', '🌙', 'Ночь']];
     hud.innerHTML = `
       <div class="roam-topbar">
-        ${sandbox ? `<div class="roam-seasons" role="radiogroup" aria-label="Погода и сезон">
-          <button type="button" data-s="summer" class="${initialSeason === 'summer' ? 'active' : ''}">Лето</button>
-          <button type="button" data-s="autumn" class="${initialSeason === 'autumn' ? 'active' : ''}">Осень</button>
-          <button type="button" data-s="winter" class="${initialSeason === 'winter' ? 'active' : ''}">Зима</button>
-          <button type="button" data-s="night" class="${initialSeason === 'night' ? 'active' : ''}">Ночь</button>
-        </div>` : '<span></span>'}
-        ${sandbox ? `<button type="button" class="roam-exit">В меню</button>` : ''}
+        ${sandbox ? `<div class="roam-seasons" role="radiogroup" aria-label="Погода и сезон">${SEASONS.map(([k, ic, t]) =>
+          `<button type="button" role="radio" data-s="${k}" class="${initialSeason === k ? 'active' : ''}" aria-checked="${initialSeason === k}"><i>${ic}</i>${t}</button>`).join('')}</div>` : '<span></span>'}
+        <div class="roam-goal"></div>
+        ${sandbox ? '<button type="button" class="roam-exit">В меню</button>' : '<span></span>'}
       </div>
       <div class="roam-bottom">
-        <div class="roam-help">← → / WASD или клик по земле · Space прыжок</div>
+        <div class="roam-pad">
+          <button type="button" class="roam-dir" data-dir="-1" aria-label="Идти влево">${ARROW(-1)}</button>
+          <button type="button" class="roam-dir" data-dir="1" aria-label="Идти вправо">${ARROW(1)}</button>
+        </div>
+        <div class="roam-help">
+          <span class="for-touch">Держи ◀ ▶ (или палец на земле), чтобы идти. Нажми на метку — Тоёка подойдёт сама.</span>
+          <span class="for-keys"><kbd>←</kbd><kbd>→</kbd> идти · <kbd>Shift</kbd> бегом · <kbd>Space</kbd> прыжок · <kbd>E</kbd> осмотреть</span>
+        </div>
         <div class="roam-actions">
-          <button type="button" class="roam-btn primary muted" data-act="use"><span class="act-label">Осмотреть</span> <kbd>E</kbd></button>
-          <button type="button" class="roam-btn" data-act="jump">Прыг <kbd>Space</kbd></button>
-          <button type="button" class="roam-btn" data-act="bark">Гав <kbd>B</kbd></button>
-          <button type="button" class="roam-btn" data-act="dig">${puppy ? 'Кувырок' : 'Копать'} <kbd>F</kbd></button>
+          <button type="button" class="roam-btn primary muted" data-act="use"><span class="act-label">Подойди ближе</span> <kbd>E</kbd></button>
+          <button type="button" class="roam-btn" data-act="jump" aria-label="Прыжок"><i>⤴</i>Прыг <kbd>Space</kbd></button>
+          <button type="button" class="roam-btn" data-act="bark" aria-label="Гав"><i>🗯</i>${puppy ? 'Тяф' : 'Гав'} <kbd>B</kbd></button>
+          <button type="button" class="roam-btn" data-act="dig"><i>${puppy ? '🌀' : '🐾'}</i>${puppy ? 'Кувырок' : 'Копать'} <kbd>F</kbd></button>
         </div>
       </div>
     `;
     hud.hidden = false;
     const helpEl = hud.querySelector('.roam-help');
+    const goalEl = hud.querySelector('.roam-goal');
     const useBtn = hud.querySelector('[data-act="use"]');
     const useLabel = useBtn.querySelector('.act-label');
+    const setGoal = t => { goalEl.textContent = t || ''; };
+    setGoal(goalText);
 
-    // Create world-attached hotspot markers
+    // world-attached hotspot markers
     function buildMarkers() {
       world.querySelectorAll('.roam-marker').forEach(n => n.remove());
       markers.clear();
@@ -426,18 +468,13 @@ function roam({
         m.addEventListener('click', e => {
           e.stopPropagation();
           if (!active || busy) return;
-          if (Math.abs(dog.x - h.x) <= (h.r || 85)) {
-            triggerSpot(h);
-          } else {
-            pendingSpot = h;
-            targetX = Math.max(minX, Math.min(maxX, h.x));
-          }
+          if (Math.abs(dog.x - h.x) <= (h.r || 85)) triggerSpot(h);
+          else { pendingSpot = h; targetX = Math.max(minX, Math.min(maxX, h.x)); }
         });
         world.appendChild(m);
         markers.set(h.id, m);
       });
     }
-    let pendingSpot = null;
     buildMarkers();
 
     function toast(text, { who = 'Тоёка', voice = true, ms = 2600 } = {}) {
@@ -454,6 +491,7 @@ function roam({
       if (ms) toastTm = setTimeout(() => { if (active) b.classList.remove('on'); }, ms);
     }
 
+    const stopHeld = () => { keys.clear(); padDir = 0; holdX = null; holdId = null; hud.querySelectorAll('.roam-dir.pressed').forEach(b => b.classList.remove('pressed')); };
     function finish(result = null) {
       if (!active) return;
       active = false;
@@ -461,13 +499,16 @@ function roam({
       clearTimeout(toastTm);
       removeEventListener('keydown', onKeyDown);
       removeEventListener('keyup', onKeyUp);
+      removeEventListener('blur', stopHeld);
+      document.removeEventListener('visibilitychange', stopHeld);
       view.removeEventListener('pointerdown', onPtrDown);
-      view.removeEventListener('pointermove', onPtrMove);
+      removeEventListener('pointermove', onPtrMove);
       removeEventListener('pointerup', onPtrUp);
       removeEventListener('pointercancel', onPtrUp);
       world.querySelectorAll('.roam-marker').forEach(n => n.remove());
       hud.innerHTML = '';
       hud.hidden = true;
+      app.classList.remove('roaming');
       dog.rm('walking running');
       if (companion) companion.rm('walking running');
       G.label && G.label('');
@@ -486,17 +527,11 @@ function roam({
       return best;
     }
 
-    const ctx = {
-      finish,
-      toast,
-      done,
-      refreshMarkers: buildMarkers,
-      setGoalText: t => G.label && G.label(t),
-    };
+    const ctx = { finish, toast, done, refreshMarkers: buildMarkers, setGoalText: setGoal };
 
     async function triggerSpot(h) {
       if (!h || busy || !active) return;
-      busy = true; targetX = null; pendingSpot = null;
+      busy = true; targetX = null; pendingSpot = null; stopHeld();
       dog.rm('walking running');
       if (Math.abs(h.x - dog.x) > 12) dog.flip(h.x < dog.x);
       done.add(h.id);
@@ -509,7 +544,10 @@ function roam({
         if (active) {
           if (h.goal && !h.stayAfter) { finish(h.id); return; }
           if (h.once && m) m.remove();
-          dog.pose(idlePose);
+          // a hotspot may leave her up on a platform (the boulder): keep the walker in sync so she steps down, never floats
+          const plat = platforms.find(p => Math.abs(dog.y - p.y) < 6 && dog.x >= p.x1 - 20 && dog.x <= p.x2 + 20);
+          if (plat) { onPlatform = plat; dog.pose(puppy ? idlePose : 'toyoka-adult-lie'); }
+          else { if (Math.abs(dog.y - G.GROUND) > 1) { onPlatform = null; dog.place(dog.x, G.GROUND); } dog.pose(idlePose); }
           busy = false;
         }
       }
@@ -517,7 +555,7 @@ function roam({
 
     async function doBark() {
       if (busy || !active) return;
-      busy = true; targetX = null;
+      busy = true; targetX = null; pendingSpot = null;
       dog.rm('walking running');
       dog.pose(puppy ? 'toyoka-puppy-greet' : 'toyoka-adult-charge');
       if (puppy) audio.yip && audio.yip(); else audio.bark && audio.bark();
@@ -532,7 +570,7 @@ function roam({
       if (busy || !active) return;
       const near = nearestSpot();
       if (near && near.action === 'dig') { triggerSpot(near); return; }
-      busy = true; targetX = null;
+      busy = true; targetX = null; pendingSpot = null;
       dog.rm('walking running');
       if (puppy) {
         dog.pose('toyoka-puppy-belly');
@@ -566,17 +604,35 @@ function roam({
       dog.pose(puppy ? 'toyoka-puppy-greet' : 'toyoka-adult-jump');
     }
 
-    // HUD button bindings
-    hud.querySelector('[data-act="use"]').addEventListener('click', e => { e.stopPropagation(); const n = nearestSpot(); if (n) triggerSpot(n); });
-    hud.querySelector('[data-act="jump"]').addEventListener('click', e => { e.stopPropagation(); doJump(); });
-    hud.querySelector('[data-act="bark"]').addEventListener('click', e => { e.stopPropagation(); doBark(); });
-    hud.querySelector('[data-act="dig"]').addEventListener('click', e => { e.stopPropagation(); doDig(); });
+    // action buttons
+    const act = (sel, fn) => hud.querySelector(sel).addEventListener('click', e => { e.stopPropagation(); fn(); });
+    act('[data-act="use"]', () => { const n = nearestSpot(); if (n) triggerSpot(n); });
+    act('[data-act="jump"]', doJump);
+    act('[data-act="bark"]', doBark);
+    act('[data-act="dig"]', doDig);
+
+    // hold-to-walk pad: walks only while pressed, stops the instant the finger lifts or slides off
+    hud.querySelectorAll('.roam-dir').forEach(b => {
+      const dir = +b.dataset.dir;
+      const release = e => { if (padDir === dir) padDir = 0; b.classList.remove('pressed'); if (e && b.hasPointerCapture && b.hasPointerCapture(e.pointerId)) b.releasePointerCapture(e.pointerId); };
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        if (!active) return;
+        try { b.setPointerCapture(e.pointerId); } catch {}
+        padDir = dir; targetX = null; pendingSpot = null; b.classList.add('pressed');
+      });
+      b.addEventListener('pointerup', release);
+      b.addEventListener('pointercancel', release);
+      b.addEventListener('lostpointercapture', () => release());
+      b.addEventListener('contextmenu', e => e.preventDefault());
+    });
+
     if (sandbox) {
       hud.querySelectorAll('.roam-seasons button').forEach(btn => {
         btn.addEventListener('click', e => {
           e.stopPropagation();
-          hud.querySelectorAll('.roam-seasons button').forEach(b => b.classList.remove('active'));
-          btn.classList.add('active');
+          hud.querySelectorAll('.roam-seasons button').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-checked', 'false'); });
+          btn.classList.add('active'); btn.setAttribute('aria-checked', 'true');
           audio.pop && audio.pop();
           onSeason && onSeason(btn.dataset.s, ctx);
         });
@@ -589,16 +645,13 @@ function roam({
       });
     }
 
-    // Keyboard bindings (Mac)
+    // keyboard (Mac): walk while held, stop on release
+    const WALK_L = ['ArrowLeft', 'KeyA'], WALK_R = ['ArrowRight', 'KeyD'];
     function onKeyDown(e) {
-      if (!active) return;
-      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'Space', 'KeyA', 'KeyD', 'KeyW', 'KeyE', 'KeyB', 'KeyF', 'Enter'].includes(e.code)) {
-        if (!e.metaKey && !e.ctrlKey) e.preventDefault();
-      }
+      if (!active || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ([...WALK_L, ...WALK_R, 'ArrowUp', 'ArrowDown', 'Space', 'KeyW', 'KeyS', 'KeyE', 'KeyB', 'KeyF', 'Enter'].includes(e.code)) e.preventDefault();
       keys.add(e.code);
-      if (e.code === 'ArrowLeft' || e.code === 'KeyA' || e.code === 'ArrowRight' || e.code === 'KeyD') {
-        targetX = null; pendingSpot = null;
-      }
+      if (WALK_L.includes(e.code) || WALK_R.includes(e.code)) { targetX = null; pendingSpot = null; }
       if (!e.repeat) {
         if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') doJump();
         else if (e.code === 'KeyE' || e.code === 'Enter') { const n = nearestSpot(); if (n) triggerSpot(n); }
@@ -608,32 +661,28 @@ function roam({
     }
     function onKeyUp(e) { keys.delete(e.code); }
 
-    // Pointer / iPad touch movement on #view
-    function setTargetFromEvent(e) {
-      const r = view.getBoundingClientRect();
-      const w = G.toWorld(e.clientX - r.left, e.clientY - r.top);
-      targetX = Math.max(minX, Math.min(maxX, w.x));
-      // Clicking directly on a platform when near it hops onto it!
+    // press-and-hold on the scene: walk toward the finger/cursor while held; a quick tap is just a step
+    function worldX(e) { const r = view.getBoundingClientRect(); return G.toWorld(e.clientX - r.left, e.clientY - r.top); }
+    function onPtrDown(e) {
+      if (!active || busy || holdId != null || e.target.closest('#roam-hud button, .roam-marker, #top, .screen, #page, #seal')) return;
+      const w = worldX(e);
+      holdId = e.pointerId; holdX = Math.max(minX, Math.min(maxX, w.x));
+      targetX = null; pendingSpot = null;
+      // pressing right on the boulder/platform next to her hops onto it
       if (!onPlatform) {
         const plat = platforms.find(p => w.x >= p.x1 && w.x <= p.x2 && w.y <= p.y + 30 && w.y >= p.y - 110);
         if (plat && Math.abs(dog.x - w.x) < 120) doJump();
       }
     }
-    function onPtrDown(e) {
-      if (!active || busy || e.target.closest('#roam-hud, .roam-marker, #top, .screen')) return;
-      pointerDown = true; pendingSpot = null;
-      setTargetFromEvent(e);
-    }
-    function onPtrMove(e) {
-      if (!active || busy || !pointerDown) return;
-      setTargetFromEvent(e);
-    }
-    function onPtrUp() { pointerDown = false; }
+    function onPtrMove(e) { if (active && e.pointerId === holdId) holdX = Math.max(minX, Math.min(maxX, worldX(e).x)); }
+    function onPtrUp(e) { if (e.pointerId === holdId) { holdId = null; holdX = null; } }
 
     addEventListener('keydown', onKeyDown);
     addEventListener('keyup', onKeyUp);
+    addEventListener('blur', stopHeld);
+    document.addEventListener('visibilitychange', stopHeld);
     view.addEventListener('pointerdown', onPtrDown);
-    view.addEventListener('pointermove', onPtrMove);
+    addEventListener('pointermove', onPtrMove);
     addEventListener('pointerup', onPtrUp);
     addEventListener('pointercancel', onPtrUp);
 
@@ -644,37 +693,33 @@ function roam({
 
       if (!busy) {
         let vx = 0;
-        const left = keys.has('ArrowLeft') || keys.has('KeyA');
-        const right = keys.has('ArrowRight') || keys.has('KeyD');
+        const left = WALK_L.some(k => keys.has(k)), right = WALK_R.some(k => keys.has(k));
         const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
-
-        if (left && !right) vx = -1;
-        else if (right && !left) vx = 1;
+        const keyed = left !== right;
+        if (keyed) vx = left ? -1 : 1;
+        else if (padDir) vx = padDir;
+        else if (holdX != null) { const dx = holdX - dog.x; if (Math.abs(dx) > 14) vx = Math.sign(dx); }
         else if (targetX != null) {
           const dx = targetX - dog.x;
           if (Math.abs(dx) > 10) vx = Math.sign(dx);
-          else {
-            targetX = null;
-            if (pendingSpot) { const s = pendingSpot; pendingSpot = null; triggerSpot(s); }
-          }
+          else { targetX = null; if (pendingSpot) { const s = pendingSpot; pendingSpot = null; triggerSpot(s); } }
         }
 
         if (vx !== 0) {
-          if (!moved) { moved = true; helpEl.classList.add('faded'); }
+          if (!moved) { moved = true; setTimeout(() => helpEl.classList.add('faded'), 2500); }
           holdTime += dt;
           const farTarget = targetX != null && Math.abs(targetX - dog.x) > 220;
-          const sprinting = !puppy && (shift || holdTime > 0.65 || farTarget);
+          const sprinting = !puppy && (shift || holdTime > 0.9 || farTarget);
           const spd = puppy ? 195 : (sprinting ? 375 : 245);
           const nx = Math.max(minX, Math.min(maxX, dog.x + vx * spd * dt));
           dog.flip(vx < 0);
           dog.x = nx;
 
-          // Step down smoothly if walking off a platform
+          // step down smoothly when walking off a platform
           if (onPlatform && !jumping && (dog.x < onPlatform.x1 - 12 || dog.x > onPlatform.x2 + 12)) {
             onPlatform = null;
             jumping = true; jumpT = 0.25; jumpFromY = dog.y; jumpToY = G.GROUND;
           }
-
           if (!jumping) {
             const want = sprinting ? runPose : walkPose;
             if (dog.name !== want) dog.pose(want);
@@ -685,12 +730,12 @@ function roam({
         } else {
           holdTime = 0;
           if (!jumping) {
-            if (dog.name !== idlePose) dog.pose(idlePose);
+            if (dog.name !== idlePose && dog.name !== 'toyoka-adult-lie') dog.pose(idlePose);
             dog.rm('walking running');
           }
         }
 
-        // Handle parabolic jump animation
+        // parabolic jump
         if (jumping) {
           jumpT += dt / 0.42;
           if (jumpT >= 1) {
@@ -701,18 +746,17 @@ function roam({
             if (onPlatform && onPlatform.onLand) onPlatform.onLand(dog, ctx);
           } else {
             const base = jumpFromY + (jumpToY - jumpFromY) * jumpT;
-            const arc = Math.sin(jumpT * Math.PI) * 78;
-            dog.y = base - arc;
+            dog.y = base - Math.sin(jumpT * Math.PI) * 78;
             dog.place(dog.x, dog.y);
           }
         }
 
-        // Smooth camera follow (drives 2.5D parallax via --cam-x!)
+        // smooth camera follow (drives the parallax via --cam-x)
         const desiredCam = G.clampX(dog.x - G.viewW() * 0.5);
         G.cam.x += (desiredCam - G.cam.x) * Math.min(1, dt * 7.5);
         G.applyCam(0);
 
-        // Optional companion (Valera) follows Toyoka playfully!
+        // companion (Valera) trots after her
         if (companion && companion.el.isConnected) {
           const gap = dog.x - companion.x;
           if (Math.abs(gap) > 135) {
@@ -721,21 +765,15 @@ function roam({
             companion.x += cdir * Math.min(265, Math.abs(gap) * 1.4) * dt;
             companion.place(companion.x, G.GROUND);
             companion.add('walking');
-          } else {
-            companion.rm('walking');
-          }
+          } else companion.rm('walking');
         }
 
-        // Update nearest hotspot button & marker highlights
+        // nearest hotspot → marker highlight + the main action button
         const near = nearestSpot();
         markers.forEach((m, id) => m.classList.toggle('near', !!near && near.id === id));
-        if (near) {
-          useBtn.classList.remove('muted');
-          useLabel.textContent = near.label;
-        } else {
-          useBtn.classList.add('muted');
-          useLabel.textContent = 'Подойди ближе';
-        }
+        useBtn.classList.toggle('muted', !near);
+        const want = near ? near.label : 'Подойди ближе';
+        if (useLabel.textContent !== want) useLabel.textContent = want;
       }
 
       raf = requestAnimationFrame(tick);

@@ -29,6 +29,7 @@ const SIZES = {
   'chimin-shocked': [120, 110], eva: [90, 70], 'valera-puppy': [110, 80], valera: [220, 160], nosik: [110, 100], pushkin: [70, 60],
   jindo: [300, 220], 'raccoon-dog': [170, 110], 'wild-cat': [170, 110], 'hen-black': [80, 80], 'hen-brown': [80, 80],
   'duck-white': [100, 90], 'bird-small': [70, 50], 'olga-legs': [120, 260], 'olga-hand': [160, 90], dancers: [420, 260], 'gelik-back': [120, 230],
+  'olga-stand': [150, 320], 'olga-scold': [165, 320], 'olga-happy': [155, 320], songgeun: [160, 335], sofia: [145, 305], 'gelik-happy': [130, 245],
   home: [1000, 600], apartment: [430, 600], car: [430, 600], 'car-outside': [1600, 600], dacha: [1800, 600],
   'dacha-2022': [1800, 600], 'dacha-netting': [1800, 600], 'dacha-metal': [1800, 600], 'dacha-construction': [1800, 600],
   'dacha-2026': [1800, 600], 'dacha-snow': [1800, 600], 'dacha-autumn': [1800, 600], night: [1800, 600],
@@ -68,9 +69,13 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => r()));
 
 /* ---------- camera & world ---------- */
 const cam = { x: 0, zoom: 1, sceneW: 1000, k: 1 };
+const NARROW = 900; // scenes narrower than this (car, apartment) are framed in the centre
+/* Full scenes cover the whole frame: fit the height, and if the screen is wider than the scene, fit the width
+   instead (the world stays anchored to the bottom, so the ground never moves; any crop comes off the sky). */
 function measure() {
-  const fh = frame.clientHeight, fw = frame.clientWidth;
-  cam.k = (fh / 600) * cam.zoom;
+  const fh = frame.clientHeight || 600, fw = frame.clientWidth || 800;
+  const base = cam.sceneW >= NARROW ? Math.max(fh / 600, fw / cam.sceneW) : fh / 600;
+  cam.k = base * cam.zoom;
   cam.fw = fw; cam.fh = fh;
   return cam;
 }
@@ -82,11 +87,9 @@ function clampX(x) {
 }
 function syncFrameBounds() {
   const vh = view.clientHeight || 600;
-  if (cam.sceneW && cam.sceneW < 900) {
-    frame.style.maxWidth = Math.round(cam.sceneW * (vh / 600) * Math.max(1, cam.zoom)) + 'px';
-  } else {
-    frame.style.maxWidth = '';
-  }
+  const narrow = !!cam.sceneW && cam.sceneW < NARROW;
+  frame.style.maxWidth = narrow ? Math.round(cam.sceneW * (vh / 600) * Math.max(1, cam.zoom)) + 'px' : '';
+  frame.classList.toggle('narrow', narrow && frame.clientWidth < view.clientWidth - 2);
 }
 function applyCam(dur = 0, ease = 'cubic-bezier(.45,0,.25,1)') {
   syncFrameBounds();
@@ -181,6 +184,7 @@ function scene({ bg, layers = [], width, sky, x = 0, zoom = Z0, tintName = '', c
   cam.sceneW = width || artSize(bg)[0];
   cam.zoom = zoom; cam.x = x;
   frame.style.backgroundColor = sky;
+  view.style.setProperty('--scene-sky', sky);
   frame.classList.toggle('cctv', cctv);
   setTint(tintName);
   if (bg) addLayer(bg, 0);
@@ -578,7 +582,7 @@ function gTapAll({ targets, text = 'Обнюхай всё' } = {}) {
 let idleDog = null, idleFn = null;
 function setIdle(dog, fn) { idleDog = dog; idleFn = fn; }
 view.addEventListener('pointerdown', e => {
-  if (touch.classList.contains('on') || !idleDog || !idleFn || !idleDog.el.isConnected) return;
+  if (app.classList.contains('roaming') || touch.classList.contains('on') || !idleDog || !idleFn || !idleDog.el.isConnected) return;
   const w = toWorld(...Object.values(rel(e))), c = idleDog.center();
   if (Math.abs(w.x - c.x) < idleDog.w * .7 && Math.abs(w.y - c.y) < idleDog.h * .8) idleFn(idleDog);
 });
@@ -648,8 +652,9 @@ async function seal({ n, title, stamp, years, sub }) {
   s.hidden = true;
 }
 
-/* ---------- audio: real recorded CC0 sounds (assets/audio, see CREDITS.md), WebAudio, starts on first tap ---------- */
+/* ---------- audio: real recorded CC0 sounds (assets/audio, see CREDITS.md), WebAudio, iPadOS-safe ---------- */
 const audio = (() => {
+  const CORE = ['ui-pop', 'page-flip', 'whoosh', 'stamp', 'scratch', 'dog-bark', 'puppy-squeal', 'chime'];
   const NAMES = ['amb-rain', 'amb-wind', 'amb-night', 'amb-fire', 'amb-birds', 'amb-room', 'amb-car',
     'dog-bark', 'dog-bark-angry', 'dog-growl', 'dog-whine', 'puppy-squeal', 'dog-pant', 'dog-sniff', 'dog-crunch', 'dog-dig', 'dog-gulp',
     'cat-meow', 'cat-hiss', 'hen-cluck', 'hen-squawk', 'duck-quack', 'bird-chirp', 'wings-flap', 'animal-scuffle',
@@ -657,51 +662,158 @@ const audio = (() => {
     'scratch', 'snow-steps', 'metal-clang', 'cctv-beep', 'taiko', 'mus-cozy', 'mus-run', 'mus-sneak', 'mus-tense'];
   const AMB = { rain: 'amb-rain', wind: 'amb-wind', night: 'amb-night', fire: 'amb-fire', day: 'amb-birds', birds: 'amb-birds', room: 'amb-room', car: 'amb-car' };
   const MUS = { run: 'mus-run', cozy: 'mus-cozy', soft: 'mus-cozy', sneak: 'mus-sneak', tense: 'mus-tense' };
-  let ctx = null, master = null, sfxG = null, ambG = null, musG = null, preloaded = false;
+  let ctx = null, master = null, sfxG = null, ambG = null, musG = null, preloaded = false, htmlUnlocked = false;
   let amb = null, ambName = null, mus = null, musName = null, META = {};
   const OFFSET = { door: 2.5 }; // skip quiet starts
   let on = store.get().sound !== false;
   const bufs = {}, loading = {};
   const btn = $('#btn-sound');
   btn.classList.toggle('off', !on);
-  function ensure() {
+
+  // Tiny silent PCM WAV played once via HTML5 <audio> on first user gesture so iPadOS / WKWebView
+  // switches its hardware audio session from Ambient (silenced by Mute/Focus) to Playback.
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+  let unlockTag = null;
+  function unlockPlaybackSession() {
+    // iPadOS 17+ AudioSession API: allow game audio even when iPad silent/Focus switch is on
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+        navigator.audioSession.type = 'playback';
+      }
+    } catch {}
+    if (htmlUnlocked) return;
+    try {
+      if (!unlockTag) {
+        unlockTag = document.createElement('audio');
+        unlockTag.setAttribute('playsinline', '');
+        unlockTag.setAttribute('webkit-playsinline', '');
+        unlockTag.preload = 'auto';
+        unlockTag.src = SILENT_WAV;
+      }
+      const p = unlockTag.play();
+      if (p && p.then) {
+        p.then(() => { htmlUnlocked = true; }).catch(() => {});
+      } else {
+        htmlUnlocked = true;
+      }
+    } catch {}
+  }
+
+  function syncLoops() {
+    if (!ctx || ctx.state !== 'running') return;
+    if (ambName && !amb && bufs[ambName]) amb = loop(ambName, ambG);
+    if (musName && !mus && bufs[musName]) mus = loop(musName, musG, .6);
+  }
+
+  function kickWebAudio() {
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
+      try {
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {}
+      try {
+        const p = ctx.resume();
+        if (p && p.then) p.then(syncLoops).catch(() => {});
+      } catch {}
+    } else {
+      syncLoops();
+    }
+  }
+
+  function preloadTrickle() {
+    if (preloaded) return;
+    preloaded = true;
+    fetch('assets/audio/manifest.json').then(r => r.json()).then(m => { META = m || {}; }).catch(() => {});
+    // Load core UI/feedback sounds first, then trickle the rest 3 at a time so we never choke active scene audio
+    const rest = NAMES.filter(n => !CORE.includes(n));
+    (async () => {
+      await Promise.all(CORE.map(n => load(n).catch(() => {})));
+      for (let i = 0; i < rest.length; i += 3) {
+        await Promise.all(rest.slice(i, i + 3).map(n => load(n).catch(() => {})));
+      }
+    })();
+  }
+
+  function ensure(fromGesture = false) {
+    if (fromGesture) unlockPlaybackSession();
     if (!ctx) {
       try {
-        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        ctx = new AC();
         master = ctx.createGain(); master.gain.value = on ? 1 : 0; master.connect(ctx.destination);
         sfxG = ctx.createGain(); sfxG.gain.value = .85; sfxG.connect(master);
         ambG = ctx.createGain(); ambG.gain.value = .45; ambG.connect(master);
         musG = ctx.createGain(); musG.gain.value = .32; musG.connect(master);
+        ctx.addEventListener('statechange', () => { if (ctx && ctx.state === 'running') syncLoops(); });
       } catch { ctx = null; return; }
     }
-    if (ctx.state === 'suspended') ctx.resume();
-    if (!preloaded) { preloaded = true; fetch('assets/audio/manifest.json').then(r => r.json()).then(m => { META = m || {}; }).catch(() => {}); NAMES.forEach(load); }
+    kickWebAudio();
+    preloadTrickle();
   }
-  addEventListener('pointerdown', ensure, { capture: true });
-  addEventListener('touchend', ensure, { capture: true, passive: true });
+
+  const onGesture = () => ensure(true);
+  ['touchstart', 'touchend', 'pointerdown', 'click', 'keydown'].forEach(ev =>
+    addEventListener(ev, onGesture, { capture: true, passive: true })
+  );
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ctx && ctx.state !== 'running') kickWebAudio();
+  });
   btn.addEventListener('click', () => {
     on = !on; store.patch({ sound: on }); btn.classList.toggle('off', !on);
-    ensure(); if (master) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .05);
+    ensure(true);
+    if (master && ctx) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, .05);
   });
-  const decode = ab => new Promise((res, rej) => { const p = ctx.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+
+  const decode = ab => new Promise((res, rej) => {
+    try {
+      const p = ctx.decodeAudioData(ab, res, rej);
+      if (p && p.then) p.then(res, rej);
+    } catch (e) { rej(e); }
+  });
   function load(name) {
-    if (bufs[name] || loading[name] || !ctx) return loading[name];
+    if (!name || !ctx) return Promise.resolve(null);
+    if (bufs[name]) return Promise.resolve(bufs[name]);
+    if (loading[name]) return loading[name];
     loading[name] = (async () => {
       for (const ext of ['mp3', 'wav', 'm4a']) {
-        try { const r = await fetch(`assets/audio/${name}.${ext}`); if (!r.ok) continue; bufs[name] = await decode(await r.arrayBuffer()); return bufs[name]; } catch {}
+        try {
+          const r = await fetch(`assets/audio/${name}.${ext}`);
+          if (!r.ok) continue;
+          bufs[name] = await decode(await r.arrayBuffer());
+          return bufs[name];
+        } catch {}
       }
+      return null;
     })();
     return loading[name];
   }
-  function play(name, { vol = 1, rate = 1, bus } = {}) {
-    if (!ctx || !on) return null;
-    const b = bufs[name]; if (!b) { load(name); return null; }
+  function startSfx(name, b, { vol = 1, rate = 1, bus } = {}) {
+    if (!ctx || !on || !b) return null;
+    if (ctx.state !== 'running') kickWebAudio();
     const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
-    const g = ctx.createGain(); g.gain.value = Math.min(4, vol * ((META[name] && META[name].gain) || 1)); s.connect(g); g.connect(bus || sfxG); s.start(0, OFFSET[name] || 0);
+    const g = ctx.createGain(); g.gain.value = Math.min(4, vol * ((META[name] && META[name].gain) || 1));
+    s.connect(g); g.connect(bus || sfxG); s.start(0, OFFSET[name] || 0);
     return s;
   }
+  function play(name, opts = {}) {
+    if (!on) return null;
+    ensure(false);
+    if (!ctx) return null;
+    const b = bufs[name];
+    if (b) return startSfx(name, b, opts);
+    const t0 = performance.now();
+    load(name).then(dec => {
+      if (dec && performance.now() - t0 < 450) startSfx(name, dec, opts);
+    });
+    return null;
+  }
   function loop(name, bus, fadeIn = 1.2) {
-    const b = bufs[name]; if (!b || !ctx) return null;
+    const b = bufs[name]; if (!b || !ctx || ctx.state !== 'running') return null;
     const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
     const m = META[name] || {};
     if (m.loopEnd) { s.loopStart = m.loopStart || 0; s.loopEnd = m.loopEnd; }
@@ -711,18 +823,20 @@ const audio = (() => {
   }
   function stopLoop(l, out = .8) { if (!l || !ctx) return; try { l.g.gain.setTargetAtTime(0, ctx.currentTime, out / 3); l.s.stop(ctx.currentTime + out + .2); } catch {} }
   async function ambient(kind) {
-    ensure(); const name = AMB[kind] || kind || null;
-    if (name === ambName) return;
+    ensure(false); const name = AMB[kind] || kind || null;
+    if (name === ambName && (amb || !name)) return;
     stopLoop(amb); amb = null; ambName = name;
     if (!name || !ctx) return;
-    await load(name); if (ambName === name) amb = loop(name, ambG);
+    await load(name);
+    if (ambName === name && !amb && ctx.state === 'running') amb = loop(name, ambG);
   }
   async function tune(kind) {
-    ensure(); const name = MUS[kind] || kind || null;
-    if (name === musName) return;
+    ensure(false); const name = MUS[kind] || kind || null;
+    if (name === musName && (mus || !name)) return;
     stopLoop(mus, 1.2); mus = null; musName = name;
     if (!name || !ctx) return;
-    await load(name); if (musName === name) mus = loop(name, musG, .6);
+    await load(name);
+    if (musName === name && !mus && ctx.state === 'running') mus = loop(name, musG, .6);
   }
   const ALIAS = { pop: 'ui-pop', swish: 'whoosh', bark: 'dog-bark', growl: 'dog-growl', squeal: 'puppy-squeal', crunch: 'dog-crunch' };
   return {
